@@ -13,7 +13,7 @@ Base path `/api/v1`. JSON. Bearer JWT except register and login. Errors are `app
 | GET `/accounts/{id}`, `/accounts/{id}/balance` | owner, OPERATOR | `posted`, `held`, `available` |
 | POST `/payments` | CUSTOMER | requires `Idempotency-Key`; returns 202 |
 | GET `/payments/{id}`, `/payments` | owner, OPERATOR | keyset pagination (`cursor`, `limit<=100`) |
-| POST `/payments/{id}/refund` | payee, OPERATOR | requires `Idempotency-Key`; full refund only |
+| POST `/payments/{id}/refund` | payee, OPERATOR, ADMIN | requires `Idempotency-Key`; full refund only |
 | GET `/ledger/accounts/{id}` | owner, OPERATOR | keyset pagination |
 | GET `/ledger/transactions/{id}` | OPERATOR | all postings of a journal |
 | GET `/routing/providers`, `/routing/metrics` | OPERATOR, OBSERVER | |

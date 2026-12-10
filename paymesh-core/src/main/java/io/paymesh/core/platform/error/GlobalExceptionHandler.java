@@ -1,6 +1,7 @@
 package io.paymesh.core.platform.error;
 
 import io.paymesh.domain.ledger.InsufficientFundsException;
+import io.paymesh.domain.payment.IllegalStateTransitionException;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -35,6 +36,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleInsufficientFunds(InsufficientFundsException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(problem(HttpStatus.CONFLICT, "INSUFFICIENT_FUNDS", "Insufficient funds"));
+    }
+
+    @ExceptionHandler(IllegalStateTransitionException.class)
+    ResponseEntity<ProblemDetail> handleInvalidState(IllegalStateTransitionException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(problem(HttpStatus.CONFLICT, "INVALID_STATE", "The payment is not in a state that allows this"));
     }
 
     @ExceptionHandler(Exception.class)

@@ -1,11 +1,20 @@
 package io.paymesh.core;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +47,12 @@ public abstract class IntegrationTest {
     protected static final String ADMIN_PASSWORD = UUID.randomUUID().toString();
     protected static final String PASSWORD = "a-long-test-password";
     private static final String JWT_SECRET = UUID.randomUUID().toString() + UUID.randomUUID();
+
+    private static final AtomicInteger SEQUENCE = new AtomicInteger();
+    private static String cachedAdminToken;
+
+    protected record Wallet(String token, String accountId) {
+    }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -73,5 +88,86 @@ public abstract class IntegrationTest {
                 })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(body)));
+    }
+
+    protected void assertBooksAreConsistent() {
+        assertEquals(0, jdbc.queryForList("""
+                SELECT ledger_transaction_id FROM ledger_entries
+                GROUP BY ledger_transaction_id
+                HAVING SUM(CASE side WHEN 'DEBIT' THEN amount_minor ELSE -amount_minor END) <> 0
+                """).size(), "unbalanced journals");
+        assertEquals(0, jdbc.queryForList("""
+                SELECT a.id FROM accounts a
+                JOIN account_balances b ON b.account_id = a.id
+                LEFT JOIN ledger_entries e ON e.account_id = a.id
+                GROUP BY a.id, a.normal_side, b.posted_minor
+                HAVING b.posted_minor <> COALESCE(SUM(
+                    CASE WHEN e.side = a.normal_side THEN e.amount_minor ELSE -e.amount_minor END), 0)
+                """).size(), "balances that disagree with the ledger");
+    }
+
+    protected <T> List<T> inParallel(int count, Callable<T> task) throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<T>> futures = new ArrayList<>();
+        List<T> results = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(count)) {
+            for (int i = 0; i < count; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return task.call();
+                }));
+            }
+            start.countDown();
+            for (Future<T> future : futures) {
+                results.add(future.get());
+            }
+        }
+        return results;
+    }
+
+    protected Wallet wallet(String type) throws Exception {
+        int n = SEQUENCE.incrementAndGet();
+        String email = "user-" + n + "@example.test";
+        String ip = "10.1." + (n / 250) + "." + (n % 250 + 1);
+        register(email, PASSWORD, type, ip).andExpect(status().isCreated());
+        String token = token(email, PASSWORD, ip);
+        String json = openAccount(token).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return new Wallet(token, mapper.readTree(json).get("accountId").asText());
+    }
+
+    protected ResultActions openAccount(String token) throws Exception {
+        return mvc.perform(post("/api/v1/accounts")
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currency\":\"INR\"}"));
+    }
+
+    protected ResultActions balance(Wallet wallet) throws Exception {
+        return mvc.perform(get("/api/v1/accounts/" + wallet.accountId() + "/balance")
+                .header("Authorization", bearer(wallet.token())))
+                .andExpect(status().isOk());
+    }
+
+    protected ResultActions fund(String token, String accountId, long amount, String reference) throws Exception {
+        return mvc.perform(post("/api/v1/simulation/accounts/" + accountId + "/fund")
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"amountMinor\":" + amount + ",\"reference\":\"" + reference + "\"}"));
+    }
+
+    protected String adminToken() throws Exception {
+        if (cachedAdminToken == null) {
+            cachedAdminToken = token(ADMIN_EMAIL, ADMIN_PASSWORD, "10.2.0.1");
+        }
+        return cachedAdminToken;
+    }
+
+    protected long internalId(String accountId) {
+        return jdbc.queryForObject("SELECT id FROM accounts WHERE public_id = ?", Long.class, accountId);
+    }
+
+    protected static String bearer(String token) {
+        return "Bearer " + token;
     }
 }

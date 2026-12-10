@@ -6,7 +6,7 @@ Payment systems must not debit twice, overspend, lose events or guess after a ti
 
 ## Status
 
-Early. Auth, wallets and the ledger exist; there are **no payment APIs yet**.
+Early. Payments are accepted and funds held, but **no bank executes them yet**, so they stay `PENDING`.
 
 | Part | State |
 |---|---|
@@ -15,7 +15,8 @@ Early. Auth, wallets and the ledger exist; there are **no payment APIs yet**.
 | Domain core (money, ledger rules, state machine, failover policy, routing, algorithms) | 29 tests pass |
 | Maven build, Docker Compose, CI workflow | verified |
 | Spring Boot app: registration, JWT login, roles, rate limit | tests pass in CI |
-| Wallets, double-entry posting, funding, statements | written, **awaiting CI** |
+| Wallets, double-entry posting, funding, statements | tests pass in CI |
+| Payment APIs, idempotency, holds, refunds, history | written, **awaiting CI** |
 | Payment services, Kafka, Redis, monitoring, load tests, Sentinel, dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).

@@ -50,11 +50,27 @@ public class LedgerService {
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public String post(Journal journal, String referenceType) {
+        return write(journal, referenceType, null, 0);
+    }
+
+    /** Like {@link #post}, first releasing a hold on one account so the held money can be spent. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public String postReleasingHold(Journal journal, String referenceType, long heldAccountId, long heldMinor) {
+        return write(journal, referenceType, heldAccountId, heldMinor);
+    }
+
+    private String write(Journal journal, String referenceType, Long heldAccountId, long heldMinor) {
         String currency = journal.postings().getFirst().amount().currency();
 
         Map<Long, AccountService.LockedBalance> balances = new TreeMap<>();
         journal.postings().stream().map(Posting::accountId).sorted().distinct()
                 .forEach(id -> balances.put(id, accounts.lockBalance(id)));
+
+        if (heldAccountId != null) {
+            AccountService.LockedBalance held = balances.get(heldAccountId);
+            balances.put(heldAccountId, new AccountService.LockedBalance(
+                    held.accountId(), held.currency(), held.active(), held.state().release(heldMinor)));
+        }
 
         for (Posting posting : journal.postings()) {
             AccountService.LockedBalance current = balances.get(posting.accountId());

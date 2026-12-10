@@ -35,9 +35,9 @@ Folders are created when they get real content.
 - [x] Maven build, Docker Compose MySQL, CI
 - [x] Spring Boot skeleton, error handling, JWT auth and roles
 
-**Phase 2: accounts and ledger.** Wallets, funding, posting, concurrency tests on Testcontainers. (written, awaiting CI)
+**Phase 2: accounts and ledger.** Wallets, funding, posting, concurrency tests on Testcontainers. (done)
 
-**Phase 3: payments and idempotency.** APIs, state transitions, holds, refunds, duplicate-request tests.
+**Phase 3: payments and idempotency.** APIs, state transitions, holds, refunds, duplicate-request tests. (written, awaiting CI)
 
 **Phase 4: providers and routing.** Simulator, strategies wired in, timeouts, circuit breaker, verification and recovery workers.
 
