@@ -26,7 +26,7 @@ def hypotheses(alerts: list[Alert], errors: list[dict]) -> list[dict]:
     troubled = sorted({a.subject for k in ("bank_unhealthy", "circuit_open", "bank_errors")
                        for a in by_kind.get(k, [])})
     if troubled:
-        add(f"Likely a problem at bank {', '.join(troubled)}. Payments should be routed to other banks.",
+        add(f"Likely a problem at bank {', '.join(troubled)}. Payments can only go to banks that are still healthy, if any are.",
             "bank_unhealthy", "circuit_open", "bank_errors")
     slow_banks = [a for a in by_kind.get("latency_spike", []) if a.subject != "api"]
     if "payment_backlog" in by_kind:

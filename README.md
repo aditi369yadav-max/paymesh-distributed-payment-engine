@@ -63,9 +63,13 @@ python scripts/demo.py      # payment, duplicate, bank outage, timeout, reconcil
 
 Leave out the two `--profile` options to run only the payment system.
 
+![Grafana dashboard during the demo run](docs/images/grafana.png)
+
 ## Sentinel
 
 A separate service that watches metrics and logs and explains what is wrong. Rules and statistics raise the alerts, not a language model. It has no PayMesh login and no network route to the database, Kafka, Redis or the banks. With an API key a model can reword findings, and its answer is discarded if it cites evidence or numbers that do not exist. [Design and limits](docs/sentinel.md).
+
+<img src="docs/images/sentinel.png" alt="Sentinel with the database and all three banks stopped" width="640">
 
 ## Performance
 
@@ -101,6 +105,7 @@ Load tests: [load/README.md](load/README.md).
 ## Not done
 
 * No web front end beyond Swagger, Grafana and the Sentinel page. Not hosted online.
+* Reconciliation checks the whole payment history in one request, so it slows down as history grows.
 * 500 and 1,000 user tests and a soak test were not run.
 * Sentinel's language-model path has been tested only against a fake API, and its thresholds are fixed.
 * Not production software: single database, single Kafka broker, one machine.

@@ -53,7 +53,7 @@ Folders are created when they get real content.
 
 **Phase 10: Sentinel.** (done)
 
-**Phase 11: dashboard, CI, README, screenshots.**
+**Phase 11: dashboard, CI, README, screenshots.** (done except a web dashboard)
 
 ## Risks and consistency challenges
 
