@@ -1,0 +1,63 @@
+# PayMesh
+
+**Distributed Payment Switch & Transaction Reliability Engine.** A simulation: no real banks, credentials or money.
+
+Payment systems must not debit twice, overspend, lose events or guess after a timeout. PayMesh is a study of how to guarantee that with Java 21, MySQL, Kafka and Redis.
+
+## Status
+
+Early. **There is no runnable server or API yet.**
+
+| Part | State |
+|---|---|
+| Architecture, diagrams, ADRs | written |
+| MySQL schema and guards | verified on MySQL 8.0 |
+| Domain core (money, ledger rules, state machine, failover policy, routing, algorithms) | 29 tests pass |
+| Maven build, Docker Compose, CI workflow | written, **not yet run** |
+| Spring Boot services, Kafka, Redis, monitoring, load tests, Sentinel, dashboard | not started |
+
+Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    client([Client]) --> apache[Apache] --> core[paymesh-core<br/>modular monolith]
+    core --> mysql[(MySQL)]
+    core -.-> redis[(Redis)]
+    core --> banks[provider simulator]
+    core -- outbox --> kafka[[Kafka]] --> notif[notifications]
+    sentinel[Sentinel, read-only] --> core
+```
+
+## Run what exists
+
+Domain tests (JDK 21 and Maven):
+
+```bash
+mvn verify
+```
+
+Without Maven, on Ubuntu: `sudo apt-get install junit5 && ./scripts/test-domain.sh`
+
+Schema checks (Docker and Python 3):
+
+```bash
+cp .env.example .env          # then fill in the two passwords
+docker compose up -d --wait mysql
+python3 -m venv .venv && . .venv/bin/activate && pip install pymysql cryptography
+set -a && . ./.env && set +a
+python scripts/verify_schema.py
+```
+
+The script needs an empty database. To rerun: `docker compose down -v` first (this deletes the local MySQL data).
+
+## Documentation
+
+[Architecture](docs/architecture.md) · [Low-level design](docs/lld.md) · [Database](docs/database-design.md) · [API](docs/api-design.md) · [Routing](docs/payment-routing.md) · [Ledger](docs/ledger-design.md) · [Kafka](docs/kafka-design.md) · [Failure recovery](docs/failure-recovery.md) · [Performance testing](docs/performance-testing.md) · [Sentinel](docs/sentinel.md) · [Decisions](docs/design-decisions.md)
+
+## Key trade-offs
+
+* Modular monolith, so a payment, its balances, ledger and events commit atomically.
+* Ambiguous bank results are verified and voided before another bank is tried; the price is slower resolution.
+* Payment execution does not depend on Kafka or Redis.
