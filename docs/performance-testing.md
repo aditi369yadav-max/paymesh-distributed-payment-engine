@@ -1,6 +1,6 @@
 # Performance testing
 
-**No benchmarks have been run. There are no results to report yet.**
+**No benchmarks have been run. There are no results to report yet.** The load test is written (`load/README.md`).
 
 ## Plan (Phase 9, Python Locust)
 

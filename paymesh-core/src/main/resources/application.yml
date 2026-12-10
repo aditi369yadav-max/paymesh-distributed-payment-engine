@@ -42,7 +42,7 @@ paymesh:
   security:
     jwt-secret: ${JWT_SECRET:}   # required, 32+ characters; startup fails without it
     token-ttl: PT15M
-    auth-requests-per-minute: 20
+    auth-requests-per-minute: ${AUTH_RATE_LIMIT:20}
     payment-requests-per-minute: ${PAYMENT_RATE_LIMIT:120}
     admin-email: ${ADMIN_EMAIL:}
     admin-password: ${ADMIN_PASSWORD:}
