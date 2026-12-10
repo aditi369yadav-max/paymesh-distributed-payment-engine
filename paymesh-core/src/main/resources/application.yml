@@ -1,6 +1,14 @@
 spring:
   application:
     name: paymesh-core
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 200ms
+      connect-timeout: 200ms
+      repositories:
+        enabled: false
   task:
     scheduling:
       pool:
@@ -35,6 +43,7 @@ paymesh:
     jwt-secret: ${JWT_SECRET:}   # required, 32+ characters; startup fails without it
     token-ttl: PT15M
     auth-requests-per-minute: 20
+    payment-requests-per-minute: ${PAYMENT_RATE_LIMIT:120}
     admin-email: ${ADMIN_EMAIL:}
     admin-password: ${ADMIN_PASSWORD:}
 
@@ -42,4 +51,19 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,metrics
+        include: health,metrics,prometheus
+  health:
+    redis:
+      enabled: false   # losing Redis degrades rate limiting, it does not make the service unhealthy
+  metrics:
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
+        "[paymesh.provider.calls]": true
+
+server:
+  forward-headers-strategy: native   # take the client address from Apache's X-Forwarded-For
+
+logging:
+  level:
+    org.apache.kafka: warn

@@ -6,7 +6,7 @@ Payment systems must not debit twice, overspend, lose events or guess after a ti
 
 ## Status
 
-Early. Payments run end to end against simulated banks publish events and can be reconciled; monitoring is not built yet.
+Early. Payments run end to end against simulated banks publish events and can be reconciled, with metrics for monitoring.
 
 | Part | State |
 |---|---|
@@ -19,8 +19,9 @@ Early. Payments run end to end against simulated banks publish events and can be
 | Payment APIs, idempotency, holds, refunds, history | tests pass in CI |
 | Bank simulator, routing, circuit breaker, failover, recovery | tests pass in CI |
 | Transactional outbox, Kafka, notification service, dead-letter topic | tests pass in CI |
-| Reconciliation with bank settlement reports | written, **awaiting CI** |
-| Redis, monitoring, load tests, Sentinel, dashboard | not started |
+| Reconciliation with bank settlement reports | tests pass in CI |
+| Redis rate limiting, metrics, structured logs, Apache, Prometheus and Grafana | written, **awaiting CI** |
+| Failure lab, load tests, Sentinel, web dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
 
@@ -69,6 +70,16 @@ docker compose up -d --build
 With `SIMULATION_ENABLED=true`, `python scripts/demo.py` walks through a payment, a duplicate request, a bank outage, a timeout and reconciliation.
 
 Swagger UI: http://localhost:8080/swagger-ui.html. If you ran the schema check first, the database already has tables and the app will refuse to start; `docker compose down -v` clears it (deletes local data).
+
+## Front door and monitoring
+
+Apache serves the API at http://localhost:8088. Monitoring is optional:
+
+```bash
+docker compose --profile monitoring up -d
+```
+
+Grafana is at http://localhost:3000 (user `admin`, password your `ADMIN_PASSWORD`), dashboard "PayMesh". Prometheus is at http://localhost:9090.
 
 ## Documentation
 

@@ -49,6 +49,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        // for Prometheus on the private network; Apache refuses it from outside
+                        .requestMatchers(HttpMethod.GET, "/actuator/prometheus").permitAll()
                         .requestMatchers("/actuator/**").hasAnyRole("ADMIN", "OPERATOR", "OBSERVER")
                         .requestMatchers("/api/v1/simulation/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/ledger/transactions/**").hasAnyRole("ADMIN", "OPERATOR")

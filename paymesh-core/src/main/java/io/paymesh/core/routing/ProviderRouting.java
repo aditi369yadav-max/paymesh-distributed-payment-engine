@@ -2,6 +2,8 @@ package io.paymesh.core.routing;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.paymesh.core.provider.ProviderGateway;
 import io.paymesh.domain.payment.AttemptOutcome;
 import io.paymesh.domain.routing.ProviderRouter;
@@ -47,9 +49,12 @@ public class ProviderRouting {
     private final ProviderRouter router = new ProviderRouter(StrategyName.HEALTH_BASED.create());
     private volatile StrategyName strategy = StrategyName.HEALTH_BASED;
 
-    ProviderRouting(JdbcClient jdbc, ProviderGateway gateway) {
+    private final MeterRegistry meters;
+
+    ProviderRouting(JdbcClient jdbc, ProviderGateway gateway, MeterRegistry meters) {
         this.jdbc = jdbc;
         this.gateway = gateway;
+        this.meters = meters;
     }
 
     /** Provider codes that may take this amount, best first. */
@@ -78,6 +83,7 @@ public class ProviderRouting {
             breaker(code).onError(nanos, TimeUnit.NANOSECONDS, new IllegalStateException(outcome.name()));
         }
         statsFor(code).add(outcome == AttemptOutcome.SUCCESS, took.toMillis());
+        meters.timer("paymesh.provider.calls", "provider", code, "outcome", outcome.name()).record(took);
     }
 
     public void refreshHealth() {
@@ -121,7 +127,17 @@ public class ProviderRouting {
     }
 
     private CircuitBreaker breaker(String code) {
-        return breakers.computeIfAbsent(code, c -> CircuitBreaker.of(c, BREAKER));
+        return breakers.computeIfAbsent(code, c -> {
+            CircuitBreaker breaker = CircuitBreaker.of(c, BREAKER);
+            Gauge.builder("paymesh.provider.circuit.open", breaker,
+                            b -> b.getState() == CircuitBreaker.State.OPEN ? 1 : 0)
+                    .tag("provider", c)
+                    .register(meters);
+            Gauge.builder("paymesh.provider.healthy", this, routing -> routing.healthy(c) ? 1 : 0)
+                    .tag("provider", c)
+                    .register(meters);
+            return breaker;
+        });
     }
 
     private RollingStats statsFor(String code) {

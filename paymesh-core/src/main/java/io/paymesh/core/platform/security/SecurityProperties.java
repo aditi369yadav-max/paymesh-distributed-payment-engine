@@ -13,6 +13,7 @@ public record SecurityProperties(
         @NotNull @Size(min = 32, message = "JWT_SECRET must be at least 32 characters") String jwtSecret,
         @NotNull Duration tokenTtl,
         @Min(1) int authRequestsPerMinute,
+        @Min(1) int paymentRequestsPerMinute,
         String adminEmail,
         String adminPassword) {
 

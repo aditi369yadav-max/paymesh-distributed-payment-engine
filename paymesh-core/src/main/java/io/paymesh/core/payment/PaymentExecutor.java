@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 
 /**
@@ -85,7 +86,7 @@ public class PaymentExecutor {
     }
 
     private void step(String paymentId) {
-        try {
+        try (var ignored = MDC.putCloseable("paymentId", paymentId)) {
             Payment payment = store.find(paymentId).orElseThrow();
             switch (payment.status()) {
                 case PENDING -> charge(paymentId);

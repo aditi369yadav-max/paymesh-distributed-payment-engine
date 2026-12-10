@@ -1,6 +1,6 @@
 package io.paymesh.core.auth;
 
-import io.paymesh.core.platform.ratelimit.AuthRateLimiter;
+import io.paymesh.core.platform.ratelimit.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -54,9 +54,9 @@ public class AuthController {
 
     private final AuthService auth;
     private final TokenService tokens;
-    private final AuthRateLimiter rateLimiter;
+    private final RateLimiter rateLimiter;
 
-    AuthController(AuthService auth, TokenService tokens, AuthRateLimiter rateLimiter) {
+    AuthController(AuthService auth, TokenService tokens, RateLimiter rateLimiter) {
         this.auth = auth;
         this.tokens = tokens;
         this.rateLimiter = rateLimiter;
@@ -65,15 +65,15 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest body, HttpServletRequest request) {
-        rateLimiter.check("register-ip:" + request.getRemoteAddr());
+        rateLimiter.checkAuth("register-ip:" + request.getRemoteAddr());
         Role role = Role.valueOf(body.accountType().name());
         return UserResponse.of(auth.register(body.email(), body.password(), role));
     }
 
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
-        rateLimiter.check("login-ip:" + request.getRemoteAddr());
-        rateLimiter.check("login-email:" + AuthService.normalise(body.email()));
+        rateLimiter.checkAuth("login-ip:" + request.getRemoteAddr());
+        rateLimiter.checkAuth("login-email:" + AuthService.normalise(body.email()));
         User user = auth.authenticate(body.email(), body.password());
         return new TokenResponse(tokens.issue(user), "Bearer", tokens.ttlSeconds());
     }

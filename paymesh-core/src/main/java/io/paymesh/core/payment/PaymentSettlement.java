@@ -1,5 +1,7 @@
 package io.paymesh.core.payment;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.paymesh.core.account.AccountService;
 import io.paymesh.core.ledger.LedgerService;
 import io.paymesh.core.platform.error.ApiException;
@@ -8,6 +10,8 @@ import io.paymesh.domain.money.Money;
 import io.paymesh.domain.payment.PaymentStatus;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Moves an accepted payment to its result. Each method is one short transaction; none may be called
@@ -22,13 +26,17 @@ public class PaymentSettlement {
     private final PaymentTransactions transactions;
     private final AccountService accounts;
     private final LedgerService ledger;
+    private final Counter succeeded;
+    private final Counter failed;
 
     PaymentSettlement(PaymentStore store, PaymentTransactions transactions, AccountService accounts,
-            LedgerService ledger) {
+            LedgerService ledger, MeterRegistry meters) {
         this.store = store;
         this.transactions = transactions;
         this.accounts = accounts;
         this.ledger = ledger;
+        this.succeeded = meters.counter("paymesh.payments.settled", "status", "SUCCESS");
+        this.failed = meters.counter("paymesh.payments.settled", "status", "FAILED");
     }
 
     public void startProcessing(String paymentId) {
@@ -50,6 +58,7 @@ public class PaymentSettlement {
             ledger.postReleasingHold(journal, REFERENCE_TYPE, payment.payerAccountId(), payment.amountMinor());
             store.updateStatus(payment, next, null);
             store.event("PaymentSucceeded", paymentId, payment.version() + 1);
+            countAfterCommit(succeeded);
             return null;
         });
     }
@@ -63,6 +72,7 @@ public class PaymentSettlement {
             accounts.saveBalance(payment.payerAccountId(), balance.state().release(payment.amountMinor()));
             store.updateStatus(payment, next, failureCode);
             store.event("PaymentFailed", paymentId, payment.version() + 1);
+            countAfterCommit(failed);
             return null;
         });
     }
@@ -74,6 +84,16 @@ public class PaymentSettlement {
                 store.reconciledEvent(paymentId);
             }
             return null;
+        });
+    }
+
+    /** A rolled-back attempt must not show up in the numbers. */
+    private static void countAfterCommit(Counter counter) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                counter.increment();
+            }
         });
     }
 

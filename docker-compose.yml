@@ -19,6 +19,50 @@ services:
       timeout: 3s
       retries: 30
 
+  # holds only rate-limit counters, so nothing is saved to disk
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  # the front door: http://localhost:8088
+  apache:
+    build: ./infra/apache
+    depends_on:
+      core:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8088:80"
+
+  # monitoring is optional: docker compose --profile monitoring up -d
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: ["monitoring"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.8.0
+    profiles: ["monitoring"]
+    command: ["--kafka.server=kafka:9092"]
+    restart: on-failure
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles: ["monitoring"]
+    environment:
+      # sign in as "admin" with your ADMIN_PASSWORD
+      GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+
   # single broker without a volume: recreating it drops messages not yet consumed
   kafka:
     image: apache/kafka:3.9.0
@@ -70,6 +114,8 @@ services:
     depends_on:
       provider-simulator:
         condition: service_started
+      redis:
+        condition: service_started
       kafka:
         condition: service_healthy
       mysql:
@@ -84,6 +130,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SIMULATION_ENABLED: ${SIMULATION_ENABLED:-false}
       PROVIDER_URL: http://provider-simulator:8090
+      REDIS_HOST: redis
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs   # one JSON object per line
       KAFKA_BOOTSTRAP: kafka:9092
     ports:
       - "127.0.0.1:8080:8080"

@@ -16,6 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -26,6 +27,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
@@ -35,6 +37,7 @@ import org.testcontainers.kafka.KafkaContainer;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureObservability(tracing = false)   // tests switch metrics export off by default
 @Import(FakeBanks.Config.class)
 public abstract class IntegrationTest {
 
@@ -44,8 +47,11 @@ public abstract class IntegrationTest {
 
     protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:3.8.0");
 
+    static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
     static {
-        MYSQL.start();   // both stopped by Testcontainers when the JVM exits
+        REDIS.start();
+        MYSQL.start();   // all stopped by Testcontainers when the JVM exits
         KAFKA.start();
     }
 
@@ -70,6 +76,8 @@ public abstract class IntegrationTest {
         registry.add("paymesh.execution.retry-delay", () -> "2ms");
         registry.add("paymesh.outbox.enabled", () -> "false");   // tests drive the relay
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
     }
 
     @Autowired protected MockMvc mvc;

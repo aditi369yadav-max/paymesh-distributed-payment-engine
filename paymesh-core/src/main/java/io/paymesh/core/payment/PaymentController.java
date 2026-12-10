@@ -3,6 +3,7 @@ package io.paymesh.core.payment;
 import io.paymesh.core.auth.AuthService;
 import io.paymesh.core.auth.User;
 import io.paymesh.core.platform.error.ApiException;
+import io.paymesh.core.platform.ratelimit.RateLimiter;
 import io.paymesh.domain.payment.PaymentStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -53,10 +54,12 @@ public class PaymentController {
 
     private final PaymentService payments;
     private final AuthService auth;
+    private final RateLimiter rateLimiter;
 
-    PaymentController(PaymentService payments, AuthService auth) {
+    PaymentController(PaymentService payments, AuthService auth, RateLimiter rateLimiter) {
         this.payments = payments;
         this.auth = auth;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping
@@ -64,6 +67,7 @@ public class PaymentController {
             @RequestHeader("Idempotency-Key") String key,
             @Valid @RequestBody CreatePaymentRequest body,
             @AuthenticationPrincipal Jwt jwt) {
+        rateLimiter.checkPayment(jwt.getSubject());
         PaymentService.Result result = payments.create(current(jwt), body.payerAccountId(), body.payeeAccountId(),
                 body.amountMinor(), body.currency(), checked(key));
         HttpStatus status = result.replayed() ? HttpStatus.OK : HttpStatus.ACCEPTED;
