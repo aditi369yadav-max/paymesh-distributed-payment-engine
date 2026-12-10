@@ -39,7 +39,7 @@ Folders are created when they get real content.
 
 **Phase 3: payments and idempotency.** APIs, state transitions, holds, refunds, duplicate-request tests. (done)
 
-**Phase 4: providers and routing.** Simulator, strategies wired in, timeouts, circuit breaker, verification and recovery workers. (written, awaiting CI)
+**Phase 4: providers and routing.** Simulator, strategies wired in, timeouts, circuit breaker, verification and recovery workers. (done)
 
 **Phase 5: outbox and Kafka.** Relay, consumers, de-duplication, DLT, notification service.
 

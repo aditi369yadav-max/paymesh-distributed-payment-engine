@@ -17,7 +17,7 @@ Early. Payments run end to end against simulated banks; events, reconciliation a
 | Spring Boot app: registration, JWT login, roles, rate limit | tests pass in CI |
 | Wallets, double-entry posting, funding, statements | tests pass in CI |
 | Payment APIs, idempotency, holds, refunds, history | tests pass in CI |
-| Bank simulator, routing, circuit breaker, failover, recovery | written, **awaiting CI** |
+| Bank simulator, routing, circuit breaker, failover, recovery | tests pass in CI |
 | Kafka, reconciliation, Redis, monitoring, load tests, Sentinel, dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
@@ -63,6 +63,8 @@ Fill in `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, then:
 ```bash
 docker compose up -d --build
 ```
+
+With `SIMULATION_ENABLED=true`, `python scripts/demo.py` walks through a payment, a duplicate request, a bank outage and a timeout.
 
 Swagger UI: http://localhost:8080/swagger-ui.html. If you ran the schema check first, the database already has tables and the app will refuse to start; `docker compose down -v` clears it (deletes local data).
 
