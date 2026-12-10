@@ -8,15 +8,12 @@ flowchart LR
     ob --> relay[Outbox relay<br/>SKIP LOCKED batches]
     relay -->|acks=all, idempotent producer| tp[[paymesh.payments.v1]]
     relay --> tl[[paymesh.ledger.v1]]
-    relay --> tr[[paymesh.reconciliation.v1]]
     tp --> n[group: notification]
-    tp --> au[group: audit]
-    tl --> au
-    tr --> au
-    n -->|retries exhausted| dlt[[*.DLT]]
-    au -->|retries exhausted| dlt
-    n --> pe[(processed_events)]
+    n -->|retries exhausted| dlt[[paymesh.payments.v1.DLT]]
+    n --> pe[(processed_events + notifications)]
 ```
+
+**Built today:** the relay, both topics, the notification consumer and its dead-letter topic. `paymesh.ledger.v1` has no consumer yet, and `PaymentReconciled` arrives with reconciliation. The notification service shares core's MySQL, and the local broker has no volume.
 
 ## Topics
 
@@ -45,6 +42,6 @@ An external side effect such as sending an email is still at-least-once unless t
 
 ## Retries and DLT
 
-Spring Kafka `DefaultErrorHandler` with exponential backoff; deserialisation and validation errors go straight to the DLT. DLT replay is a manual, audited operator action.
+Spring Kafka `DefaultErrorHandler` retries after 1, 2, 4, 8 and 16 seconds, then parks the record. Unreadable events go straight to the DLT. There is no replay tool yet. A database outage longer than the retries therefore parks events that need replaying by hand.
 
 Payment **execution** does not go through Kafka ([ADR-0006](adr/0006-db-work-queue.md)), so a broker outage delays notifications but not money.

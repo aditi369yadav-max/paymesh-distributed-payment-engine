@@ -19,6 +19,44 @@ services:
       timeout: 3s
       retries: 30
 
+  # single broker without a volume: recreating it drops messages not yet consumed
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+  notification-service:
+    build:
+      context: .
+      args:
+        MODULE: notification-service
+    restart: on-failure
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME}?useSSL=false&allowPublicKeyRetrieval=true
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      KAFKA_BOOTSTRAP: kafka:9092
+
   # no published port: only core can reach the simulated banks
   provider-simulator:
     build:
@@ -31,6 +69,8 @@ services:
     depends_on:
       provider-simulator:
         condition: service_started
+      kafka:
+        condition: service_healthy
       mysql:
         condition: service_healthy
     environment:
@@ -43,6 +83,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SIMULATION_ENABLED: ${SIMULATION_ENABLED:-false}
       PROVIDER_URL: http://provider-simulator:8090
+      KAFKA_BOOTSTRAP: kafka:9092
     ports:
       - "127.0.0.1:8080:8080"
 

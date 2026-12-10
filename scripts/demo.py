@@ -83,7 +83,10 @@ def main():
             time.sleep(0.25)
         print("   status:", " -> ".join(seen), payment.get("failureCode") or "")
         for attempt in call("GET", f"/payments/{payment_id}/attempts", admin)[1]:
-            print(f"   attempt {attempt['attemptNo']}: Bank {attempt['provider']} {attempt['outcome']}")
+            note = ""
+            if attempt["outcome"] == "SUCCESS" and attempt.get("errorCode") == "NO_ANSWER":
+                note = "  (no answer at first; confirmed by asking the bank)"
+            print(f"   attempt {attempt['attemptNo']}: Bank {attempt['provider']} {attempt['outcome']}{note}")
 
     try:
         print("\n1. A normal payment of Rs 125")
@@ -108,6 +111,7 @@ def main():
     finally:
         call("POST", "/simulation/reset", admin)
 
+    print("\nNotifications arrive through Kafka: docker compose logs notification-service")
     print("\nFinal balances")
     for name, token, account in (("customer", customer, payer), ("merchant", merchant, payee)):
         balance = call("GET", f"/accounts/{account}/balance", token)[1]

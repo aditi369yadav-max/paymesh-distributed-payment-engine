@@ -4,9 +4,10 @@ COPY pom.xml .
 COPY paymesh-domain paymesh-domain
 COPY paymesh-core paymesh-core
 COPY provider-simulator provider-simulator
+COPY notification-service notification-service
 RUN mvn -B -ntp -DskipTests package
 
-# one build, two images: compose picks the module
+# one build, three images: compose picks the module
 FROM eclipse-temurin:21-jre
 ARG MODULE=paymesh-core
 RUN useradd --system --no-create-home paymesh

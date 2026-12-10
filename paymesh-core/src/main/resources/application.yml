@@ -1,6 +1,19 @@
 spring:
   application:
     name: paymesh-core
+  task:
+    scheduling:
+      pool:
+        size: 4   # a stalled Kafka publish must never delay payment execution
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/paymesh}
     username: ${DB_USER:}

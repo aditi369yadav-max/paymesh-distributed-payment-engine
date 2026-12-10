@@ -15,6 +15,7 @@
         <module>paymesh-domain</module>
         <module>paymesh-core</module>
         <module>provider-simulator</module>
+        <module>notification-service</module>
     </modules>
 
     <properties>

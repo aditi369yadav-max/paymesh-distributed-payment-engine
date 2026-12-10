@@ -6,7 +6,7 @@ Payment systems must not debit twice, overspend, lose events or guess after a ti
 
 ## Status
 
-Early. Payments run end to end against simulated banks; events, reconciliation and monitoring are not built yet.
+Early. Payments run end to end against simulated banks and publish events; reconciliation and monitoring are not built yet.
 
 | Part | State |
 |---|---|
@@ -18,7 +18,8 @@ Early. Payments run end to end against simulated banks; events, reconciliation a
 | Wallets, double-entry posting, funding, statements | tests pass in CI |
 | Payment APIs, idempotency, holds, refunds, history | tests pass in CI |
 | Bank simulator, routing, circuit breaker, failover, recovery | tests pass in CI |
-| Kafka, reconciliation, Redis, monitoring, load tests, Sentinel, dashboard | not started |
+| Transactional outbox, Kafka, notification service, dead-letter topic | written, **awaiting CI** |
+| Reconciliation, Redis, monitoring, load tests, Sentinel, dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
 

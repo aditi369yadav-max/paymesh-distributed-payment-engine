@@ -27,6 +27,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.kafka.KafkaContainer;
 
 /**
  * The real application against a real MySQL, including every migration. One container and one
@@ -41,8 +42,11 @@ public abstract class IntegrationTest {
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0")
             .withCommand("--log-bin-trust-function-creators=1");
 
+    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:3.8.0");
+
     static {
-        MYSQL.start();   // stopped by Testcontainers when the JVM exits
+        MYSQL.start();   // both stopped by Testcontainers when the JVM exits
+        KAFKA.start();
     }
 
     protected static final String ADMIN_EMAIL = "admin@example.test";
@@ -64,6 +68,8 @@ public abstract class IntegrationTest {
         registry.add("paymesh.simulation.enabled", () -> "true");
         registry.add("paymesh.execution.enabled", () -> "false");   // tests drive the executor
         registry.add("paymesh.execution.retry-delay", () -> "2ms");
+        registry.add("paymesh.outbox.enabled", () -> "false");   // tests drive the relay
+        registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
     }
 
     @Autowired protected MockMvc mvc;

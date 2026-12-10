@@ -22,7 +22,7 @@ class AttemptStore {
     }
 
     void finish(String reference, String outcome, String errorCode, Long latencyMs) {
-        jdbc.sql("UPDATE payment_attempts SET outcome = ?, error_code = ?, "
+        jdbc.sql("UPDATE payment_attempts SET outcome = ?, error_code = COALESCE(?, error_code), "
                         + "latency_ms = COALESCE(?, latency_ms), completed_at = CURRENT_TIMESTAMP(6) "
                         + "WHERE provider_reference = ?")
                 .params(outcome, errorCode, latencyMs, reference)
