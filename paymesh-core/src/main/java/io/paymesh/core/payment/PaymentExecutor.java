@@ -10,8 +10,13 @@ import io.paymesh.domain.payment.ProviderState;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -41,6 +46,8 @@ public class PaymentExecutor {
     private final ExecutionProperties properties;
     private final OutcomePolicy policy;
     private final Backoff backoff;
+    private final Semaphore slots;
+    private final ExecutorService workers;
 
     PaymentExecutor(PaymentStore store, AttemptStore attempts, PaymentTransactions transactions,
             PaymentSettlement settlement, ProviderRouting routing, ProviderGateway gateway,
@@ -54,9 +61,52 @@ public class PaymentExecutor {
         this.properties = properties;
         this.policy = new OutcomePolicy(properties.maxAttempts());
         this.backoff = new Backoff(properties.retryDelay(), properties.maxDelay());
+        this.slots = new Semaphore(properties.concurrency());
+        this.workers = Executors.newFixedThreadPool(properties.concurrency(),
+                Thread.ofPlatform().name("payment-worker-", 1).factory());
     }
 
-    /** One step each for up to a batch of due payments. Safe to run from several instances. */
+    /**
+     * Hands due payments to free workers and returns at once. A payment is claimed only when a
+     * worker is free for it, so its lease never runs down while it waits in a queue.
+     */
+    public int dispatchDue() {
+        int started = 0;
+        while (slots.tryAcquire()) {
+            boolean handedOver = false;
+            try {
+                Optional<String> next = claim(null);
+                if (next.isEmpty()) {
+                    break;
+                }
+                workers.execute(() -> {
+                    try {
+                        step(next.get());
+                    } finally {
+                        slots.release();
+                    }
+                });
+                handedOver = true;
+                started++;
+            } finally {
+                if (!handedOver) {
+                    slots.release();
+                }
+            }
+        }
+        return started;
+    }
+
+    /** Lets calls in progress finish. Anything cut off is recovered when its lease expires. */
+    @PreDestroy
+    void shutdown() throws InterruptedException {
+        workers.shutdown();
+        if (!workers.awaitTermination(10, TimeUnit.SECONDS)) {
+            workers.shutdownNow();
+        }
+    }
+
+    /** One step each for up to a batch of due payments, on the calling thread. Used by tests. */
     public int runDue() {
         int done = 0;
         while (done < properties.batchSize()) {

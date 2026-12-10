@@ -18,9 +18,9 @@ class ExecutionScheduler {
         this.routing = routing;
     }
 
-    @Scheduled(fixedDelayString = "PT0.5S")
+    @Scheduled(fixedDelayString = "PT0.1S")
     void execute() {
-        executor.runDue();
+        executor.dispatchDue();
     }
 
     @Scheduled(fixedDelayString = "PT5S")

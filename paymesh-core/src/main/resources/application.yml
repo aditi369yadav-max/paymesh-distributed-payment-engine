@@ -35,6 +35,8 @@ spring:
       ddl-auto: none   # Flyway owns the schema
 
 paymesh:
+  execution:
+    concurrency: ${PAYMENT_WORKERS:16}   # payments in progress at once; each waits mostly on a bank
   providers:
     base-url: ${PROVIDER_URL:http://localhost:8090}
   simulation:

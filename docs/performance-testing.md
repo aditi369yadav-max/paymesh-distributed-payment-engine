@@ -1,6 +1,10 @@
 # Performance testing
 
-**No benchmarks have been run. There are no results to report yet.** The load test is written (`load/README.md`).
+Measured results are in `load-results.md`; how to repeat them is in `load/README.md`.
+
+## First finding: payments queued behind each other
+
+At 20 users the first run (commit f0d7ae4) accepted 13.2 payments a second and finished 2.2 a second, so half took more than 66 s. The cause was that one thread ran payments one after another, spending most of its time waiting for a bank. Payments now run on parallel workers (`PAYMENT_WORKERS`, default 16), each claimed only when a worker is free. A worker holds no database connection while it waits for the bank.
 
 ## Plan (Phase 9, Python Locust)
 

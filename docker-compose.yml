@@ -131,6 +131,7 @@ services:
       SIMULATION_ENABLED: ${SIMULATION_ENABLED:-false}
       PROVIDER_URL: http://provider-simulator:8090
       REDIS_HOST: redis
+      PAYMENT_WORKERS: ${PAYMENT_WORKERS:-16}
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-20}
       PAYMENT_RATE_LIMIT: ${PAYMENT_RATE_LIMIT:-120}
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs   # one JSON object per line

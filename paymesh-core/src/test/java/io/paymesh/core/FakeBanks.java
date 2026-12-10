@@ -8,9 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -32,6 +35,14 @@ public class FakeBanks implements ProviderGateway {
     public final List<String> providersCalled = new CopyOnWriteArrayList<>();
     public volatile boolean statusUnreachable;
     public volatile boolean allUnhealthy;
+    /** Charges for these payments return only once enough of them are in progress together. */
+    public final Set<String> meetingPayments = ConcurrentHashMap.newKeySet();
+    private volatile CyclicBarrier meeting;
+
+    public void willWaitForEachOther(List<String> paymentIds) {
+        meetingPayments.addAll(paymentIds);
+        meeting = new CyclicBarrier(paymentIds.size());
+    }
 
     public void willAnswer(AttemptOutcome told, ProviderState recorded) {
         scripts.add(new Script(told, recorded, false));
@@ -50,6 +61,7 @@ public class FakeBanks implements ProviderGateway {
         providersCalled.clear();
         statusUnreachable = false;
         allUnhealthy = false;
+        meetingPayments.clear();
     }
 
     public void changeSettledAmount(String reference, long amountMinor) {
@@ -78,6 +90,13 @@ public class FakeBanks implements ProviderGateway {
     public ChargeResult charge(String provider, String reference, long amountMinor, String currency) {
         charged.add(reference);
         providersCalled.add(provider);
+        if (meetingPayments.contains(reference.substring(0, reference.lastIndexOf('-')))) {
+            try {
+                meeting.await(10, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new IllegalStateException("the other charges never started", e);
+            }
+        }
         Script script = scripts.poll();
         if (script == null) {
             script = new Script(AttemptOutcome.SUCCESS, ProviderState.SUCCEEDED, false);

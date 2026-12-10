@@ -11,5 +11,6 @@ public record ExecutionProperties(
         @DefaultValue("500ms") Duration retryDelay,
         @DefaultValue("5m") Duration maxDelay,
         @DefaultValue("3") int maxAttempts,
-        @DefaultValue("20") int batchSize) {
+        @DefaultValue("20") int batchSize,
+        @DefaultValue("16") int concurrency) {
 }

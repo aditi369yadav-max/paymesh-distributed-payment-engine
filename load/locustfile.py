@@ -88,12 +88,28 @@ def wallet(host, kind):
     return token, api("POST", host, "/api/v1/accounts", token, json={"currency": "INR"}).json()["accountId"]
 
 
-@events.test_start.add_listener
+def wait_until_ready(host, limit=180):
+    print("Waiting for PayMesh to be ready...")
+    began = datetime.datetime.now()
+    while True:
+        try:
+            if requests.get(host + "/actuator/health", timeout=5).status_code == 200:
+                return
+        except requests.RequestException:
+            pass
+        if (datetime.datetime.now() - began).total_seconds() > limit:
+            raise RuntimeError("the app did not become healthy: docker compose logs --tail 50 core")
+        gevent.sleep(2)
+
+
+@events.init.add_listener
 def prepare(environment, **_):
+    """Runs before Locust starts its clock, so setup does not eat into the measured time."""
     host = environment.host
     env = dict(line.split("=", 1) for line in (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines()
                if "=" in line and not line.lstrip().startswith("#"))
     try:
+        wait_until_ready(host)
         _, left = wait_for_empty_queue(host, DRAIN_LIMIT)
         if left:
             raise RuntimeError(f"{left} payments from earlier are still unfinished")
@@ -110,13 +126,16 @@ def prepare(environment, **_):
             api("POST", host, "/api/v1/simulation/providers/ALPHA/failure?mode=DOWN", admin)
         WORLD["admin"] = admin
         WORLD["settled"] = metric(host, "paymesh_payments_settled_total")
-        WORLD["started"] = datetime.datetime.now()
     except Exception as error:
         print(f"Setup failed: {error}")
         if "429" in str(error):
             print("Raise the limits first: see load/README.md")
-        environment.process_exit_code = 1
-        environment.runner.quit()
+        raise SystemExit(1)
+
+
+@events.test_start.add_listener
+def clock(**_):
+    WORLD["started"] = datetime.datetime.now()
 
 
 class Payer(FastHttpUser):

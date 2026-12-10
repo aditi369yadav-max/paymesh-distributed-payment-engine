@@ -51,6 +51,28 @@ class PaymentExecutionTest extends IntegrationTest {
     }
 
     @Test
+    void slowBankCallsDoNotQueueBehindEachOther() throws Exception {
+        List<String> ids = List.of(pay(), pay(), pay(), pay());
+        banks.willWaitForEachOther(ids);   // one at a time, none of these could ever finish
+
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+        while (!ids.stream().allMatch(this::succeeded) && System.nanoTime() < deadline) {
+            executor.dispatchDue();
+            Thread.sleep(50);
+        }
+
+        for (String id : ids) {
+            assertState(id, "SUCCESS", null);
+        }
+        balances(8_800, 0, 1_200);
+    }
+
+    private boolean succeeded(String id) {
+        return "SUCCESS".equals(jdbc.queryForObject(
+                "SELECT status FROM payment_transactions WHERE public_id = ?", String.class, id));
+    }
+
+    @Test
     void aRejectionFailsOverToAnotherBank() throws Exception {
         banks.willAnswer(AttemptOutcome.REJECTED, null);
         String id = pay();
