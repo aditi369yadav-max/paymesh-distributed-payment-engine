@@ -1,5 +1,6 @@
 package io.paymesh.core.payment;
 
+import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.paymesh.core.provider.ProviderGateway;
@@ -11,7 +12,6 @@ import io.paymesh.domain.payment.PaymentStatus;
 import io.paymesh.domain.payment.ProviderState;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
@@ -50,6 +50,7 @@ public class PaymentExecutor {
     private final Backoff backoff;
     private final Semaphore slots;
     private final Timer claimTime;
+    private final DistributionSummary claimSize;
     private final Timer stepTime;
     private final ExecutorService workers;
 
@@ -67,40 +68,42 @@ public class PaymentExecutor {
         this.backoff = new Backoff(properties.retryDelay(), properties.maxDelay());
         this.slots = new Semaphore(properties.concurrency());
         this.claimTime = meters.timer("paymesh.execution.claim");
+        this.claimSize = meters.summary("paymesh.execution.claim.size");
         this.stepTime = meters.timer("paymesh.execution.step");
         this.workers = Executors.newFixedThreadPool(properties.concurrency(),
                 Thread.ofPlatform().name("payment-worker-", 1).factory());
     }
 
     /**
-     * Hands due payments to free workers and returns at once. A payment is claimed only when a
-     * worker is free for it, so its lease never runs down while it waits in a queue.
+     * Hands due payments to free workers and returns at once. It claims as many as there are free
+     * workers in one transaction: one at a time, claiming itself became the limit under load. Nothing
+     * is claimed without a worker for it, so no lease runs down while a payment waits in a queue.
      */
     public int dispatchDue() {
+        int free = slots.drainPermits();
+        if (free == 0) {
+            return 0;
+        }
         int started = 0;
-        while (slots.tryAcquire()) {
-            boolean handedOver = false;
-            try {
-                Timer.Sample sample = Timer.start();
-                Optional<String> next = claim(null);
-                if (next.isEmpty()) {
-                    break;
-                }
+        try {
+            Timer.Sample sample = Timer.start();
+            List<String> claimed = claim(null, free);
+            if (!claimed.isEmpty()) {
                 sample.stop(claimTime);
+                claimSize.record(claimed.size());
+            }
+            for (String paymentId : claimed) {
                 workers.execute(() -> {
                     try {
-                        stepTime.record(() -> step(next.get()));
+                        stepTime.record(() -> step(paymentId));
                     } finally {
                         slots.release();
                     }
                 });
-                handedOver = true;
                 started++;
-            } finally {
-                if (!handedOver) {
-                    slots.release();
-                }
             }
+        } finally {
+            slots.release(free - started);
         }
         return started;
     }
@@ -118,11 +121,11 @@ public class PaymentExecutor {
     public int runDue() {
         int done = 0;
         while (done < properties.batchSize()) {
-            Optional<String> next = claim(null);
+            List<String> next = claim(null, 1);
             if (next.isEmpty()) {
                 break;
             }
-            step(next.get());
+            step(next.getFirst());
             done++;
         }
         return done;
@@ -130,16 +133,18 @@ public class PaymentExecutor {
 
     /** One step for one payment, if it is due and nobody else holds it. */
     public boolean runOne(String paymentId) {
-        Optional<String> claimed = claim(paymentId);
-        claimed.ifPresent(this::step);
-        return claimed.isPresent();
+        List<String> claimed = claim(paymentId, 1);
+        claimed.forEach(this::step);
+        return !claimed.isEmpty();
     }
 
-    private Optional<String> claim(String only) {
+    private List<String> claim(String only, int limit) {
         return transactions.run(() -> {
-            Optional<String> id = store.nextDue(only);
-            id.ifPresent(i -> store.lease(i, properties.lease()));
-            return id;
+            List<String> ids = store.nextDue(only, limit);
+            if (!ids.isEmpty()) {
+                store.lease(ids, properties.lease());
+            }
+            return ids;
         });
     }
 

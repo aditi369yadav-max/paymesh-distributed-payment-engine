@@ -51,9 +51,13 @@ def metric(host, name):
                if line.startswith(name) and line[len(name):][:1] in ("{", " "))
 
 
-TIMERS = {"picking the next payment": "paymesh_execution_claim_seconds",
+TIMERS = {"one pick of the queue": "paymesh_execution_claim_seconds",
           "one execution step": "paymesh_execution_step_seconds",
           "one bank call": "paymesh_provider_calls_seconds"}
+
+
+def picked(host):
+    return (metric(host, "paymesh_execution_claim_size_sum"), metric(host, "paymesh_execution_claim_size_count"))
 
 
 def timers(host):
@@ -136,6 +140,7 @@ def prepare(environment, **_):
         WORLD["admin"] = admin
         WORLD["settled"] = metric(host, "paymesh_payments_settled_total")
         WORLD["timers"] = timers(host)
+        WORLD["picked"] = picked(host)
     except Exception as error:
         print(f"Setup failed: {error}")
         if "429" in str(error):
@@ -198,6 +203,9 @@ def report(environment, **_):
         if count > was_count:
             inside.append(f"{label} {(total - was_total) / (count - was_count) * 1000:.0f}")
 
+    total, count = picked(host)
+    per_pick = (total - WORLD["picked"][0]) / max(1.0, count - WORLD["picked"][1])
+
     mine = ",".join("'%s'" % account for _, account in WORLD["customers"])
     payments = f"FROM payment_transactions p JOIN accounts a ON a.id = p.payer_account_id WHERE a.public_id IN ({mine})"
     statuses = sql(f"SELECT p.status, COUNT(*) {payments} GROUP BY p.status")
@@ -229,7 +237,7 @@ def report(environment, **_):
         lines.append("- time from accepted to finished (s): p50 %.1f, p95 %.1f, p99 %.1f"
                      % tuple(took[min(len(took) - 1, int(len(took) * q))] for q in (0.5, 0.95, 0.99)))
     if inside:
-        lines.append("- inside the app, average ms: " + ", ".join(inside))
+        lines.append("- inside the app, average ms: " + ", ".join(inside) + f"; payments per pick: {per_pick:.1f}")
     bad = {name: n for name, n in broken.items() if n}
     lines.append("- money checks: all passed" if not bad else f"- **money checks FAILED**: {json.dumps(bad)}")
 

@@ -68,3 +68,15 @@ Written by `load/run.py`, exactly as measured. A laptop's numbers describe that 
 - time from accepted to finished (s): p50 35.9, p95 64.0, p99 65.5
 - money checks: all passed
 
+## normal, 100 users, 61s (2026-12-10 23:55)
+
+- commit 56e292a; Windows, 8 logical CPUs; Docker has 8 CPUs, 3747844096 bytes of memory; load generator on the same machine
+- create requests: 2613, 42.8/s, 1 errors
+- time to accept (ms): p50 370, p95 2000, p99 3200
+- payments finished during the load: 364, 6.0/s
+- still waiting when the load stopped: 2243; queue emptied in 94s
+- payments: 241 FAILED, 2371 SUCCESS
+- time from accepted to finished (s): p50 65.1, p95 89.9, p99 118.6
+- inside the app, average ms: picking the next payment 53, one execution step 355, one bank call 166
+- money checks: all passed
+

@@ -5,6 +5,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -93,34 +95,46 @@ class PaymentStore {
     private static final String ABANDONED = "status = 'PROCESSING' AND lease_until < CURRENT_TIMESTAMP(6)";
 
     /**
-     * Locks the next payment that needs work, skipping ones other workers hold. One query per status
-     * so each reads only the {@code (status, next_action_at)} index: a combined query ordered by id
-     * made MySQL walk the whole payment history once the queue grew. Work that already holds money at
-     * a bank comes first, so a long queue of new payments cannot starve it.
+     * Locks up to {@code limit} payments that need work, skipping ones other workers hold. One query
+     * per status so each reads only the {@code (status, next_action_at)} index: a combined query
+     * ordered by id made MySQL walk the whole payment history once the queue grew. Work that already
+     * holds money at a bank comes first, so a long queue of new payments cannot starve it.
      */
-    Optional<String> nextDue(String only) {
+    List<String> nextDue(String only, int limit) {
+        List<String> found = new ArrayList<>();
         for (String condition : List.of(ABANDONED, DUE.formatted("UNKNOWN"), DUE.formatted("PENDING"))) {
+            if (found.size() == limit) {
+                break;
+            }
             String sql = "SELECT public_id FROM payment_transactions "
                     + (only == null ? "FORCE INDEX (ix_payments_due) " : "")
                     + "WHERE " + condition
                     + (only == null ? " ORDER BY next_action_at" : " AND public_id = ?")
-                    + " LIMIT 1 FOR UPDATE SKIP LOCKED";
+                    + " LIMIT " + (limit - found.size()) + " FOR UPDATE SKIP LOCKED";
             JdbcClient.StatementSpec statement = jdbc.sql(sql);
             if (only != null) {
                 statement = statement.param(only);
             }
-            Optional<String> found = statement.query(String.class).optional();
-            if (found.isPresent()) {
-                return found;
-            }
+            found.addAll(statement.query(String.class).list());
         }
-        return Optional.empty();
+        return found;
     }
 
     void lease(String paymentId, Duration duration) {
         jdbc.sql("UPDATE payment_transactions SET lease_until = "
                         + "TIMESTAMPADD(MICROSECOND, ?, CURRENT_TIMESTAMP(6)) WHERE public_id = ?")
                 .params(duration.toNanos() / 1_000, paymentId)
+                .update();
+    }
+
+    /** The same, for a whole batch in one statement. */
+    void lease(List<String> paymentIds, Duration duration) {
+        List<Object> params = new ArrayList<>();
+        params.add(duration.toNanos() / 1_000);
+        params.addAll(paymentIds);
+        jdbc.sql("UPDATE payment_transactions SET lease_until = TIMESTAMPADD(MICROSECOND, ?, CURRENT_TIMESTAMP(6)) "
+                        + "WHERE public_id IN (" + String.join(",", Collections.nCopies(paymentIds.size(), "?")) + ")")
+                .params(params)
                 .update();
     }
 
