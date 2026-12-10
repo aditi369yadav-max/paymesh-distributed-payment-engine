@@ -1,0 +1,2 @@
+# keep Unix line endings everywhere, including Windows checkouts
+* text=auto eol=lf

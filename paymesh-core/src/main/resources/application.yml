@@ -14,6 +14,8 @@ spring:
       ddl-auto: none   # Flyway owns the schema
 
 paymesh:
+  simulation:
+    enabled: ${SIMULATION_ENABLED:false}
   security:
     jwt-secret: ${JWT_SECRET:}   # required, 32+ characters; startup fails without it
     token-ttl: PT15M

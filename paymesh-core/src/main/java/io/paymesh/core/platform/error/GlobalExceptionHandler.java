@@ -1,5 +1,6 @@
 package io.paymesh.core.platform.error;
 
+import io.paymesh.domain.ledger.InsufficientFundsException;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -28,6 +29,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             response.header(HttpHeaders.RETRY_AFTER, "60");
         }
         return response.body(problem(ex.status(), ex.code(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(InsufficientFundsException.class)
+    ResponseEntity<ProblemDetail> handleInsufficientFunds(InsufficientFundsException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(problem(HttpStatus.CONFLICT, "INSUFFICIENT_FUNDS", "Insufficient funds"));
     }
 
     @ExceptionHandler(Exception.class)

@@ -12,3 +12,4 @@
 | [0008](adr/0008-transactional-outbox.md) | Polling transactional outbox |
 | [0009](adr/0009-sentinel-isolation.md) | AI is separate, read-only and optional |
 | [0010](adr/0010-gateway-and-rate-limiting.md) | Apache at the edge, rate limiting in the application |
+| [0011](adr/0011-explicit-sql-for-money.md) | Explicit SQL for balances and the ledger |

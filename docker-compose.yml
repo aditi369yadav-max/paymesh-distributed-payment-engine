@@ -32,6 +32,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SIMULATION_ENABLED: ${SIMULATION_ENABLED:-false}
     ports:
       - "127.0.0.1:8080:8080"
 

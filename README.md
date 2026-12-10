@@ -6,7 +6,7 @@ Payment systems must not debit twice, overspend, lose events or guess after a ti
 
 ## Status
 
-Early. Registration and login exist; there are **no payment APIs yet**.
+Early. Auth, wallets and the ledger exist; there are **no payment APIs yet**.
 
 | Part | State |
 |---|---|
@@ -14,7 +14,8 @@ Early. Registration and login exist; there are **no payment APIs yet**.
 | MySQL schema and guards | verified on MySQL 8.0, locally and in CI |
 | Domain core (money, ledger rules, state machine, failover policy, routing, algorithms) | 29 tests pass |
 | Maven build, Docker Compose, CI workflow | verified |
-| Spring Boot app: registration, JWT login, roles, rate limit | written, **awaiting first CI run** |
+| Spring Boot app: registration, JWT login, roles, rate limit | tests pass in CI |
+| Wallets, double-entry posting, funding, statements | written, **awaiting CI** |
 | Payment services, Kafka, Redis, monitoring, load tests, Sentinel, dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).

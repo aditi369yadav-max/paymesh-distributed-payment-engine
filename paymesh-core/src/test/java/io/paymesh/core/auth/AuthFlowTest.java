@@ -8,50 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.Map;
-import java.util.UUID;
+import io.paymesh.core.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** Runs the real application against a real MySQL, including every migration. */
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
-class AuthFlowTest {
+class AuthFlowTest extends IntegrationTest {
 
-    @Container
-    @ServiceConnection
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0")
-            .withCommand("--log-bin-trust-function-creators=1");
-
-    private static final String ADMIN_EMAIL = "admin@example.test";
-    private static final String ADMIN_PASSWORD = UUID.randomUUID().toString();
-    private static final String PASSWORD = "a-long-test-password";
-
-    @DynamicPropertySource
-    static void secrets(DynamicPropertyRegistry registry) {
-        String secret = UUID.randomUUID().toString() + UUID.randomUUID();
-        registry.add("paymesh.security.jwt-secret", () -> secret);
-        registry.add("paymesh.security.admin-email", () -> ADMIN_EMAIL);
-        registry.add("paymesh.security.admin-password", () -> ADMIN_PASSWORD);
-    }
-
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper mapper;
-    @Autowired JdbcTemplate jdbc;
     @Autowired TokenService tokens;
 
     @Test
@@ -140,29 +102,5 @@ class AuthFlowTest {
     @Test
     void migrationsSeedTheThreeBanks() {
         assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM payment_providers", Integer.class));
-    }
-
-    private ResultActions register(String email, String password, String type, String ip) throws Exception {
-        return send("/api/v1/auth/register", Map.of("email", email, "password", password, "accountType", type), ip);
-    }
-
-    private ResultActions login(String email, String password, String ip) throws Exception {
-        return send("/api/v1/auth/login", Map.of("email", email, "password", password), ip);
-    }
-
-    private String token(String email, String password, String ip) throws Exception {
-        String json = login(email, password, ip).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        return mapper.readTree(json).get("accessToken").asText();
-    }
-
-    private ResultActions send(String path, Map<String, String> body, String ip) throws Exception {
-        return mvc.perform(post(path)
-                .with(request -> {
-                    request.setRemoteAddr(ip);   // each test gets its own rate-limit bucket
-                    return request;
-                })
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(body)));
     }
 }
