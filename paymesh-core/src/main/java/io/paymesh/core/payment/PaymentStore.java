@@ -3,6 +3,7 @@ package io.paymesh.core.payment;
 import io.paymesh.domain.payment.PaymentStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -78,12 +79,60 @@ class PaymentStore {
                 || next == PaymentStatus.PROCESSING
                 || next == PaymentStatus.UNKNOWN;
         int rows = jdbc.sql("UPDATE payment_transactions SET status = ?, failure_code = ?, hold_active = ?, "
+                        + "next_action_at = IF(?, next_action_at, NULL), lease_until = IF(?, lease_until, NULL), "
                         + "version = version + 1 WHERE id = ? AND version = ?")
-                .params(next.name(), failureCode, keepsHold, payment.id(), payment.version())
+                .params(next.name(), failureCode, keepsHold, keepsHold, keepsHold, payment.id(), payment.version())
                 .update();
         if (rows != 1) {
             throw new OptimisticLockingFailureException("payment changed concurrently: " + payment.publicId());
         }
+    }
+
+    /**
+     * Locks one payment that needs work, skipping any that another worker is claiming right now.
+     * PROCESSING is only due once its lease has run out. Pass null to take any.
+     */
+    Optional<String> nextDue(String only) {
+        String sql = "SELECT public_id FROM payment_transactions WHERE "
+                + "((status IN ('PENDING', 'UNKNOWN') AND next_action_at <= CURRENT_TIMESTAMP(6) "
+                + "AND (lease_until IS NULL OR lease_until < CURRENT_TIMESTAMP(6))) "
+                + "OR (status = 'PROCESSING' AND lease_until < CURRENT_TIMESTAMP(6))) "
+                + (only == null ? "" : "AND public_id = ? ")
+                + "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED";
+        JdbcClient.StatementSpec statement = jdbc.sql(sql);
+        if (only != null) {
+            statement = statement.param(only);
+        }
+        return statement.query(String.class).optional();
+    }
+
+    void lease(String paymentId, Duration duration) {
+        jdbc.sql("UPDATE payment_transactions SET lease_until = "
+                        + "TIMESTAMPADD(MICROSECOND, ?, CURRENT_TIMESTAMP(6)) WHERE public_id = ?")
+                .params(duration.toNanos() / 1_000, paymentId)
+                .update();
+    }
+
+    /** Releases the lease and says when to look again. */
+    void schedule(String paymentId, Duration delay, int checkCount) {
+        jdbc.sql("UPDATE payment_transactions SET lease_until = NULL, check_count = ?, "
+                        + "next_action_at = TIMESTAMPADD(MICROSECOND, ?, CURRENT_TIMESTAMP(6)) WHERE public_id = ?")
+                .params(checkCount, delay.toNanos() / 1_000, paymentId)
+                .update();
+    }
+
+    int checkCount(String paymentId) {
+        return jdbc.sql("SELECT check_count FROM payment_transactions WHERE public_id = ?")
+                .param(paymentId)
+                .query(Integer.class)
+                .single();
+    }
+
+    /** Marks a payment for a human without changing its state. */
+    void flag(String paymentId, String code) {
+        jdbc.sql("UPDATE payment_transactions SET failure_code = ? WHERE public_id = ?")
+                .params(code, paymentId)
+                .update();
     }
 
     /** Newest first. Exactly one of the owner filters is applied, or none for operations staff. */

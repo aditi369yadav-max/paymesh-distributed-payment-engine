@@ -16,7 +16,8 @@ Base path `/api/v1`. JSON. Bearer JWT except register and login. Errors are `app
 | POST `/payments/{id}/refund` | payee, OPERATOR, ADMIN | requires `Idempotency-Key`; full refund only |
 | GET `/ledger/accounts/{id}` | owner, OPERATOR | keyset pagination |
 | GET `/ledger/transactions/{id}` | OPERATOR | all postings of a journal |
-| GET `/routing/providers`, `/routing/metrics` | OPERATOR, OBSERVER | |
+| GET `/routing/providers`, `/routing/metrics` | ADMIN, OPERATOR, OBSERVER | |
+| GET `/payments/{id}/attempts` | ADMIN, OPERATOR, OBSERVER | which banks were tried |
 | PUT `/routing/strategy` | ADMIN | audited |
 | POST `/reconciliation/run` | OPERATOR | |
 | GET `/reconciliation/reports` | OPERATOR, OBSERVER | |

@@ -32,14 +32,16 @@ public class PaymentService {
     private final AccountService accounts;
     private final LedgerService ledger;
     private final AuditLog audit;
+    private final AttemptStore attemptStore;
 
     PaymentService(PaymentStore store, PaymentTransactions transactions, AccountService accounts,
-            LedgerService ledger, AuditLog audit) {
+            LedgerService ledger, AuditLog audit, AttemptStore attemptStore) {
         this.store = store;
         this.transactions = transactions;
         this.accounts = accounts;
         this.ledger = ledger;
         this.audit = audit;
+        this.attemptStore = attemptStore;
     }
 
     /** Accepts a payment and reserves the money. The same key never creates a second payment. */
@@ -112,6 +114,11 @@ public class PaymentService {
             throw notFound();
         }
         return payment;
+    }
+
+    /** Which banks were tried. For operations staff. */
+    public List<Attempt> attempts(String paymentId) {
+        return attemptStore.of(require(paymentId).id());
     }
 
     public List<Payment> history(User user, long before, int limit) {

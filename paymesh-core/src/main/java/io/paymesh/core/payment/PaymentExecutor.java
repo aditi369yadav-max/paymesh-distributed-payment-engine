@@ -1,0 +1,245 @@
+package io.paymesh.core.payment;
+
+import io.paymesh.core.provider.ProviderGateway;
+import io.paymesh.core.routing.ProviderRouting;
+import io.paymesh.domain.algorithms.Backoff;
+import io.paymesh.domain.payment.AttemptOutcome;
+import io.paymesh.domain.payment.OutcomePolicy;
+import io.paymesh.domain.payment.PaymentStatus;
+import io.paymesh.domain.payment.ProviderState;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Takes due payments and drives them to a result. Pattern for every step: a short transaction to
+ * record the intent, the bank call with no transaction open, a second transaction for the answer.
+ * The second one first checks that nobody else moved the payment on in the meantime.
+ */
+@Service
+public class PaymentExecutor {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentExecutor.class);
+    private static final int MAX_WAITS_FOR_PROVIDER = 10;
+    private static final int CHECKS_BEFORE_REVIEW = 20;
+
+    private record Charge(String provider, String reference, int attemptNo, long amountMinor, String currency) {
+    }
+
+    private final PaymentStore store;
+    private final AttemptStore attempts;
+    private final PaymentTransactions transactions;
+    private final PaymentSettlement settlement;
+    private final ProviderRouting routing;
+    private final ProviderGateway gateway;
+    private final ExecutionProperties properties;
+    private final OutcomePolicy policy;
+    private final Backoff backoff;
+
+    PaymentExecutor(PaymentStore store, AttemptStore attempts, PaymentTransactions transactions,
+            PaymentSettlement settlement, ProviderRouting routing, ProviderGateway gateway,
+            ExecutionProperties properties) {
+        this.store = store;
+        this.attempts = attempts;
+        this.transactions = transactions;
+        this.settlement = settlement;
+        this.routing = routing;
+        this.gateway = gateway;
+        this.properties = properties;
+        this.policy = new OutcomePolicy(properties.maxAttempts());
+        this.backoff = new Backoff(properties.retryDelay(), properties.maxDelay());
+    }
+
+    /** One step each for up to a batch of due payments. Safe to run from several instances. */
+    public int runDue() {
+        int done = 0;
+        while (done < properties.batchSize()) {
+            Optional<String> next = claim(null);
+            if (next.isEmpty()) {
+                break;
+            }
+            step(next.get());
+            done++;
+        }
+        return done;
+    }
+
+    /** One step for one payment, if it is due and nobody else holds it. */
+    public boolean runOne(String paymentId) {
+        Optional<String> claimed = claim(paymentId);
+        claimed.ifPresent(this::step);
+        return claimed.isPresent();
+    }
+
+    private Optional<String> claim(String only) {
+        return transactions.run(() -> {
+            Optional<String> id = store.nextDue(only);
+            id.ifPresent(i -> store.lease(i, properties.lease()));
+            return id;
+        });
+    }
+
+    private void step(String paymentId) {
+        try {
+            Payment payment = store.find(paymentId).orElseThrow();
+            switch (payment.status()) {
+                case PENDING -> charge(paymentId);
+                case UNKNOWN -> verify(payment);
+                case PROCESSING -> abandon(paymentId);   // its lease ran out: the worker died
+                default -> { }
+            }
+        } catch (RuntimeException e) {
+            // nothing is lost: the lease expires and the payment is picked up again
+            log.error("execution step failed for payment {}", paymentId, e);
+        }
+    }
+
+    private void charge(String paymentId) {
+        Charge charge = transactions.run(() -> prepare(paymentId));
+        if (charge == null) {
+            return;
+        }
+        ProviderGateway.ChargeResult result;
+        Long latencyMs = null;
+        if (routing.tryAcquire(charge.provider())) {
+            long started = System.nanoTime();
+            result = gateway.charge(
+                    charge.provider(), charge.reference(), charge.amountMinor(), charge.currency());
+            Duration took = Duration.ofNanos(System.nanoTime() - started);
+            routing.observe(charge.provider(), result.outcome(), took);
+            latencyMs = took.toMillis();
+        } else {
+            result = new ProviderGateway.ChargeResult(AttemptOutcome.NOT_SENT, "CIRCUIT_OPEN");
+        }
+        record(paymentId, charge, result, latencyMs);
+    }
+
+    /** Picks a provider and writes the attempt down. Returns null if there is nothing to send. */
+    private Charge prepare(String paymentId) {
+        Payment payment = store.lock(paymentId).orElseThrow();
+        if (payment.status() != PaymentStatus.PENDING) {
+            return null;
+        }
+        List<Attempt> past = attempts.of(payment.id());
+        List<String> ranked = routing.rank(payment.amountMinor(),
+                past.stream().map(Attempt::provider).collect(Collectors.toSet()));
+        if (ranked.isEmpty()) {
+            int waits = store.checkCount(paymentId) + 1;
+            if (waits > MAX_WAITS_FOR_PROVIDER) {
+                settlement.fail(paymentId, "NO_PROVIDER_AVAILABLE");
+            } else {
+                store.schedule(paymentId, delay(waits), waits);
+            }
+            return null;
+        }
+        int attemptNo = past.size() + 1;
+        String reference = paymentId + "-" + attemptNo;
+        attempts.start(payment.id(), attemptNo, ranked.get(0), reference);
+        settlement.startProcessing(paymentId);
+        store.lease(paymentId, properties.lease());
+        return new Charge(ranked.get(0), reference, attemptNo, payment.amountMinor(), payment.currency());
+    }
+
+    private void record(String paymentId, Charge charge, ProviderGateway.ChargeResult result, Long latencyMs) {
+        transactions.run(() -> {
+            Payment payment = store.lock(paymentId).orElseThrow();
+            if (payment.status() != PaymentStatus.PROCESSING || !isLive(payment, charge.reference())) {
+                return null;   // recovery took over; it will ask the bank
+            }
+            AttemptOutcome outcome = result.outcome();
+            attempts.finish(charge.reference(), outcome.name(), result.errorCode(), latencyMs);
+            switch (policy.afterAttempt(outcome, charge.attemptNo())) {
+                case CAPTURE -> settlement.capture(paymentId);
+                case FAIL -> settlement.fail(paymentId,
+                        outcome == AttemptOutcome.DECLINED ? "DECLINED" : "PROVIDERS_EXHAUSTED");
+                case RETRY_OTHER_PROVIDER -> backToPending(payment, charge.attemptNo());
+                case VERIFY -> {
+                    store.updateStatus(payment, payment.status().transitionTo(PaymentStatus.UNKNOWN), null);
+                    store.schedule(paymentId, delay(1), 0);
+                }
+                default -> throw new IllegalStateException("unexpected step after a charge");
+            }
+            return null;
+        });
+    }
+
+    /** Asks the bank what happened. If it never saw the charge, voids it before anyone else tries. */
+    private void verify(Payment payment) {
+        Attempt live = attempts.of(payment.id()).stream()
+                .filter(a -> a.outcome().equals("UNKNOWN"))
+                .findFirst()
+                .orElseThrow();
+        ProviderState state = gateway.status(live.provider(), live.reference());
+        if (policy.afterVerification(state, live.attemptNo()) == OutcomePolicy.NextStep.VOID_REFERENCE) {
+            state = gateway.voidReference(live.provider(), live.reference());
+        }
+        resolve(payment.publicId(), live, state);
+    }
+
+    private void resolve(String paymentId, Attempt live, ProviderState state) {
+        transactions.run(() -> {
+            Payment payment = store.lock(paymentId).orElseThrow();
+            if (payment.status() != PaymentStatus.UNKNOWN || !isLive(payment, live.reference())) {
+                return null;
+            }
+            switch (policy.afterVerification(state, live.attemptNo())) {
+                case CAPTURE -> {
+                    attempts.finish(live.reference(), "SUCCESS", null, null);
+                    settlement.capture(paymentId);
+                }
+                case FAIL -> {
+                    boolean declined = state == ProviderState.DECLINED;
+                    attempts.finish(live.reference(), declined ? "DECLINED" : "VOIDED", null, null);
+                    settlement.fail(paymentId, declined ? "DECLINED" : "PROVIDERS_EXHAUSTED");
+                }
+                case RETRY_OTHER_PROVIDER -> {
+                    attempts.finish(live.reference(), "VOIDED", null, null);
+                    backToPending(payment, live.attemptNo());
+                }
+                // still unclear: keep the money held and ask again later, for as long as it takes
+                case WAIT, VOID_REFERENCE, VERIFY -> {
+                    int checks = store.checkCount(paymentId) + 1;
+                    store.schedule(paymentId, delay(checks), checks);
+                    if (checks >= CHECKS_BEFORE_REVIEW) {
+                        store.flag(paymentId, "NEEDS_REVIEW");
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    private void abandon(String paymentId) {
+        transactions.run(() -> {
+            Payment payment = store.lock(paymentId).orElseThrow();
+            if (payment.status() != PaymentStatus.PROCESSING) {
+                return null;
+            }
+            attempts.of(payment.id()).stream()
+                    .filter(a -> a.outcome().equals("IN_FLIGHT"))
+                    .forEach(a -> attempts.finish(a.reference(), "UNKNOWN", "WORKER_LOST", null));
+            store.updateStatus(payment, payment.status().transitionTo(PaymentStatus.UNKNOWN), null);
+            store.schedule(paymentId, Duration.ZERO, 0);
+            return null;
+        });
+    }
+
+    private void backToPending(Payment payment, int attemptNo) {
+        store.updateStatus(payment, payment.status().transitionTo(PaymentStatus.PENDING), null);
+        store.schedule(payment.publicId(), delay(attemptNo), 0);
+    }
+
+    private boolean isLive(Payment payment, String reference) {
+        return attempts.of(payment.id()).stream().anyMatch(a -> a.reference().equals(reference)
+                && (a.outcome().equals("IN_FLIGHT") || a.outcome().equals("UNKNOWN")));
+    }
+
+    private Duration delay(int attempt) {
+        return backoff.delay(attempt, ThreadLocalRandom.current());
+    }
+}

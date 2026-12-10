@@ -19,9 +19,18 @@ services:
       timeout: 3s
       retries: 30
 
+  # no published port: only core can reach the simulated banks
+  provider-simulator:
+    build:
+      context: .
+      args:
+        MODULE: provider-simulator
+
   core:
     build: .
     depends_on:
+      provider-simulator:
+        condition: service_started
       mysql:
         condition: service_healthy
     environment:
@@ -33,6 +42,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SIMULATION_ENABLED: ${SIMULATION_ENABLED:-false}
+      PROVIDER_URL: http://provider-simulator:8090
     ports:
       - "127.0.0.1:8080:8080"
 

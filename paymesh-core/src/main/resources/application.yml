@@ -14,6 +14,8 @@ spring:
       ddl-auto: none   # Flyway owns the schema
 
 paymesh:
+  providers:
+    base-url: ${PROVIDER_URL:http://localhost:8090}
   simulation:
     enabled: ${SIMULATION_ENABLED:false}
   security:

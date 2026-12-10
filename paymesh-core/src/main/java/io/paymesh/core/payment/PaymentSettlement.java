@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Moves an accepted payment to its result. Each method is one short transaction; none may be called
- * while a request to a bank is still open. The provider worker (next phase) drives these.
+ * while a request to a bank is still open. {@link PaymentExecutor} drives these.
  */
 @Service
 public class PaymentSettlement {

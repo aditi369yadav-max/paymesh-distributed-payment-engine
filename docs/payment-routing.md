@@ -36,4 +36,6 @@ Attempts per payment are capped (default 3).
 
 ## Provider simulator
 
-Each of Alpha, Beta, Gamma is configurable for success rate, mean latency, timeout probability, failure probability, availability and amount limits. It keeps its own transaction table and offers `charge`, `status`, `void` and a settlement report. `charge` is idempotent on the provider reference.
+Each of Alpha, Beta, Gamma is configurable for success rate, mean latency, timeout probability, failure probability, availability and amount limits. It offers `charge`, `status` and `void`; a settlement report comes with reconciliation. `charge` is idempotent on the provider reference, and a voided reference is never processed. Failures can be injected as `DOWN` (refuses new charges), `TIMEOUT` (processes, answers too late) or `ERROR` (fails without processing).
+
+**Limitations.** The simulator keeps charges in memory, so restarting it forgets them. Routing statistics, circuit state and the chosen strategy are per core instance and reset on restart.

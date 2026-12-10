@@ -83,6 +83,11 @@ public class PaymentController {
         return PaymentResponse.of(payments.get(current(jwt), paymentId));
     }
 
+    @GetMapping("/{paymentId}/attempts")
+    public List<Attempt> attempts(@PathVariable String paymentId) {
+        return payments.attempts(paymentId);
+    }
+
     @GetMapping
     public PaymentPage history(
             @RequestParam(required = false) Long cursor,

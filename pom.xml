@@ -14,6 +14,7 @@
     <modules>
         <module>paymesh-domain</module>
         <module>paymesh-core</module>
+        <module>provider-simulator</module>
     </modules>
 
     <properties>

@@ -6,7 +6,7 @@ Payment systems must not debit twice, overspend, lose events or guess after a ti
 
 ## Status
 
-Early. Payments are accepted and funds held, but **no bank executes them yet**, so they stay `PENDING`.
+Early. Payments run end to end against simulated banks; events, reconciliation and monitoring are not built yet.
 
 | Part | State |
 |---|---|
@@ -16,8 +16,9 @@ Early. Payments are accepted and funds held, but **no bank executes them yet**, 
 | Maven build, Docker Compose, CI workflow | verified |
 | Spring Boot app: registration, JWT login, roles, rate limit | tests pass in CI |
 | Wallets, double-entry posting, funding, statements | tests pass in CI |
-| Payment APIs, idempotency, holds, refunds, history | written, **awaiting CI** |
-| Payment services, Kafka, Redis, monitoring, load tests, Sentinel, dashboard | not started |
+| Payment APIs, idempotency, holds, refunds, history | tests pass in CI |
+| Bank simulator, routing, circuit breaker, failover, recovery | written, **awaiting CI** |
+| Kafka, reconciliation, Redis, monitoring, load tests, Sentinel, dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
 

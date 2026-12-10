@@ -8,11 +8,11 @@ A box is ticked only when the code exists **and** has been run.
 paymesh-distributed-payment-engine/
   pom.xml                     parent
   paymesh-domain/             pure Java core                         [exists]
-  paymesh-core/               Spring Boot modular monolith           [migrations only]
+  paymesh-core/               Spring Boot modular monolith           [exists]
     src/main/java/io/paymesh/core/{auth,account,ledger,payment,routing,reconciliation,simulation,platform}
     src/main/resources/db/migration/
     src/test/java/            unit, integration (Testcontainers), concurrency
-  provider-simulator/         Spring Boot
+  provider-simulator/         Spring Boot                            [exists]
   notification-service/       Spring Boot Kafka consumer
   sentinel/                   FastAPI, scikit-learn
   dashboard/                  React + TypeScript
@@ -37,9 +37,9 @@ Folders are created when they get real content.
 
 **Phase 2: accounts and ledger.** Wallets, funding, posting, concurrency tests on Testcontainers. (done)
 
-**Phase 3: payments and idempotency.** APIs, state transitions, holds, refunds, duplicate-request tests. (written, awaiting CI)
+**Phase 3: payments and idempotency.** APIs, state transitions, holds, refunds, duplicate-request tests. (done)
 
-**Phase 4: providers and routing.** Simulator, strategies wired in, timeouts, circuit breaker, verification and recovery workers.
+**Phase 4: providers and routing.** Simulator, strategies wired in, timeouts, circuit breaker, verification and recovery workers. (written, awaiting CI)
 
 **Phase 5: outbox and Kafka.** Relay, consumers, de-duplication, DLT, notification service.
 

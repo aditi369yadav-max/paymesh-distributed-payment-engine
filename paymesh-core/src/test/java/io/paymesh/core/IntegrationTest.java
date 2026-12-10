@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -33,6 +34,7 @@ import org.testcontainers.containers.MySQLContainer;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(FakeBanks.Config.class)
 public abstract class IntegrationTest {
 
     @ServiceConnection
@@ -60,6 +62,8 @@ public abstract class IntegrationTest {
         registry.add("paymesh.security.admin-email", () -> ADMIN_EMAIL);
         registry.add("paymesh.security.admin-password", () -> ADMIN_PASSWORD);
         registry.add("paymesh.simulation.enabled", () -> "true");
+        registry.add("paymesh.execution.enabled", () -> "false");   // tests drive the executor
+        registry.add("paymesh.execution.retry-delay", () -> "2ms");
     }
 
     @Autowired protected MockMvc mvc;
