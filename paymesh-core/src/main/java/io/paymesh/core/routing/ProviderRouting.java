@@ -89,6 +89,7 @@ public class ProviderRouting {
     public void refreshHealth() {
         for (Config c : configured()) {
             health.put(c.code(), gateway.healthy(c.code()));
+            breaker(c.code());   // so its metrics exist before the first payment
         }
     }
 
@@ -136,6 +137,10 @@ public class ProviderRouting {
             Gauge.builder("paymesh.provider.healthy", this, routing -> routing.healthy(c) ? 1 : 0)
                     .tag("provider", c)
                     .register(meters);
+            // Prometheus cannot see the first increase of a series that did not exist before it
+            for (AttemptOutcome outcome : AttemptOutcome.values()) {
+                meters.timer("paymesh.provider.calls", "provider", c, "outcome", outcome.name());
+            }
             return breaker;
         });
     }

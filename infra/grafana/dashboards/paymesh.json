@@ -243,7 +243,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (consumergroup) (kafka_consumergroup_lag)",
+     "expr": "sum by (consumergroup) (clamp_min(kafka_consumergroup_lag, 0))",
      "legendFormat": "{{consumergroup}}"
     }
    ]
