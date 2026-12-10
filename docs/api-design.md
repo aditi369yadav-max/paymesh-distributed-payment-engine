@@ -8,6 +8,7 @@ Base path `/api/v1`. JSON. Bearer JWT except register and login. Errors are `app
 |---|---|---|
 | POST `/auth/register` | public | creates `CUSTOMER` or `MERCHANT` only |
 | POST `/auth/login` | public | returns short-lived JWT; rate limited by IP and email |
+| GET `/auth/me` | any signed-in user | current profile |
 | POST `/accounts` | CUSTOMER, MERCHANT | one wallet per currency |
 | GET `/accounts/{id}`, `/accounts/{id}/balance` | owner, OPERATOR | `posted`, `held`, `available` |
 | POST `/payments` | CUSTOMER | requires `Idempotency-Key`; returns 202 |

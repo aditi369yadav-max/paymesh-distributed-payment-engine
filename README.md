@@ -6,15 +6,16 @@ Payment systems must not debit twice, overspend, lose events or guess after a ti
 
 ## Status
 
-Early. **There is no runnable server or API yet.**
+Early. Registration and login exist; there are **no payment APIs yet**.
 
 | Part | State |
 |---|---|
 | Architecture, diagrams, ADRs | written |
-| MySQL schema and guards | verified on MySQL 8.0 |
+| MySQL schema and guards | verified on MySQL 8.0, locally and in CI |
 | Domain core (money, ledger rules, state machine, failover policy, routing, algorithms) | 29 tests pass |
-| Maven build, Docker Compose, CI workflow | written, **not yet run** |
-| Spring Boot services, Kafka, Redis, monitoring, load tests, Sentinel, dashboard | not started |
+| Maven build, Docker Compose, CI workflow | verified |
+| Spring Boot app: registration, JWT login, roles, rate limit | written, **awaiting first CI run** |
+| Payment services, Kafka, Redis, monitoring, load tests, Sentinel, dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
 
@@ -51,6 +52,16 @@ python scripts/verify_schema.py
 ```
 
 The script needs an empty database. To rerun: `docker compose down -v` first (this deletes the local MySQL data).
+
+## Run the application
+
+Fill in `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, then:
+
+```bash
+docker compose up -d --build
+```
+
+Swagger UI: http://localhost:8080/swagger-ui.html. If you ran the schema check first, the database already has tables and the app will refuse to start; `docker compose down -v` clears it (deletes local data).
 
 ## Documentation
 

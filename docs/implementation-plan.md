@@ -32,8 +32,8 @@ Folders are created when they get real content.
 - [x] Architecture, LLD, diagrams, ADRs
 - [x] MySQL schema, verified on MySQL 8.0
 - [x] Domain core: money, state machine, ledger rules, outcome policy, routing, algorithms, with tests
-- [ ] Verify the Maven build (`mvn verify`): needs Maven Central
-- [ ] Spring Boot skeleton, error handling, JWT auth and roles, Docker Compose for MySQL
+- [x] Maven build, Docker Compose MySQL, CI
+- [ ] Spring Boot skeleton, error handling, JWT auth and roles (written, awaiting first CI run)
 
 **Phase 2: accounts and ledger.** Wallets, funding, posting, concurrency tests on Testcontainers.
 
