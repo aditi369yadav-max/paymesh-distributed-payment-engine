@@ -22,7 +22,7 @@ Early. Payments run end to end against simulated banks publish events and can be
 | Reconciliation with bank settlement reports | tests pass in CI |
 | Redis rate limiting, metrics, structured logs, Apache, Prometheus and Grafana | tests pass in CI |
 | Failure lab: nine faults injected into the running system | 9 of 9 passed in one local run ([results](docs/failure-lab-results.md)) |
-| Load tests (`load/README.md`) | first bottleneck found and fixed; re-measurement pending ([results](docs/load-results.md)) |
+| Load tests (`load/README.md`) | two bottlenecks fixed; at 100 users a queue still builds ([results](docs/load-results.md)) |
 | Sentinel, web dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).

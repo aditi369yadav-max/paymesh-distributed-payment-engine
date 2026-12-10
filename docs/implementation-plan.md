@@ -49,7 +49,7 @@ Folders are created when they get real content.
 
 **Phase 8: failure lab.** Run each scenario and record results. (done)
 
-**Phase 9: load testing.** Locust, real reports.
+**Phase 9: load testing.** Locust, real reports. (done up to 100 users)
 
 **Phase 10: Sentinel.**
 

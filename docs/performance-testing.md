@@ -14,7 +14,20 @@ At 100 users the same commit finished only 11.8 to 14.5 payments a second while 
 
 ## Third finding: payments were picked one at a time
 
-That run recorded 53 ms to pick a payment, 355 ms to execute one and 166 ms per bank call. A single dispatcher picking one per 53 ms can start at most about 19 a second, while 16 workers could execute about 45. It now picks as many as there are free workers in one transaction. Not yet re-measured.
+That run recorded 53 ms to pick a payment, 355 ms to execute one and 166 ms per bank call. A single dispatcher picking one per 53 ms can start at most about 19 a second, while 16 workers could execute about 45. It now picks as many as there are free workers in one transaction.
+
+Re-measured at 100 users (commit ab9e4a4), against the last comparable run before it (commit 37886f8, also on a warmed-up app):
+
+| 100 users, 60 s | 37886f8 | ab9e4a4 |
+|---|---|---|
+| Accepted per second | 57.4 | 58.2 |
+| Finished per second while loaded | 13.6 | 24.7 |
+| Accepted to finished, p50 / p95 | 63.7 / 99.8 s | 35.3 / 47.4 s |
+| Time to accept, p50 / p95 | 99 / 450 ms | 130 / 530 ms |
+
+## Where it stands
+
+At 100 users payments still arrive faster than they finish (58 against 25 a second), so a queue builds and drains afterwards. After the load stopped it drained 2,036 payments in 50 s, about 40 a second. These are single runs with the app, database, Kafka and load generator sharing one laptop, so treat differences of a few per cent, or the exact ceiling, as unknown. Not attempted: more workers, a larger connection pool, and a separate machine for the load. The 500 and 1,000 user steps and the soak test were not run.
 
 ## Plan (Phase 9, Python Locust)
 
@@ -30,4 +43,4 @@ Recorded: requests/s, successful and failed payments, p50, p95, p99, error perce
 
 Every run ends with the ledger verification queries; a fast run that breaks an invariant is a failed run.
 
-Each report records the git commit, host CPU and RAM, container limits, pool sizes and the exact command. Numbers from a laptop describe that laptop, not production capacity.
+Each report records the git commit, host CPU count and the CPU and memory given to Docker. Numbers from a laptop describe that laptop, not production capacity.
