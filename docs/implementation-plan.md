@@ -51,7 +51,7 @@ Folders are created when they get real content.
 
 **Phase 9: load testing.** Locust, real reports. (done up to 100 users)
 
-**Phase 10: Sentinel.**
+**Phase 10: Sentinel.** (done)
 
 **Phase 11: dashboard, CI, README, screenshots.**
 

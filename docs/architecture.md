@@ -32,7 +32,7 @@ flowchart LR
     kexp --> kafka
     grafana[Grafana] --> prom
     sentinel[PayMesh Sentinel<br/>read-only] --> prom
-    sentinel -- GET only --> core
+    core -. log file, read-only .-> sentinel
     sentinel -.optional.-> llm([LLM API])
 ```
 
@@ -99,38 +99,36 @@ Trade-offs of the monolith are recorded in [ADR-0001](adr/0001-modular-monolith.
 
 ```mermaid
 flowchart TB
-    user([Browser / Locust]) -->|:80| apache
-    subgraph host[Docker Compose on one Linux host]
-        subgraph edge[edge network]
+    user([Browser / Locust])
+    subgraph host[Docker Compose on one machine]
+        subgraph default[default network]
             apache[apache]
-        end
-        subgraph app[app network]
-            core[paymesh-core]
-            sim[provider-simulator]
-            notif[notification-service]
-            sentinel[sentinel]
-        end
-        subgraph data[data network]
             mysql[(mysql, volume)]
             redis[(redis)]
-            kafka[[kafka KRaft, volume]]
-        end
-        subgraph obs[observability]
-            prom[prometheus]
-            graf[grafana]
+            kafka[[kafka]]
+            sim[provider-simulator]
+            notif[notification-service]
             kexp[kafka-exporter]
+            graf[grafana]
+        end
+        subgraph both[on both networks]
+            core[paymesh-core]
+            prom[prometheus]
+        end
+        subgraph ops[ops network]
+            sentinel[sentinel]
         end
     end
-    apache --> core
+    user --> apache --> core
     core --> mysql & redis & kafka & sim
-    notif --> kafka
-    sentinel --> core
+    notif --> kafka & mysql
+    core -. log file, read-only volume .-> sentinel
     sentinel --> prom
-    prom --> core & sim & notif & kexp
+    prom --> core & kexp
     graf --> prom
 ```
 
-Only Apache publishes a port to the outside. `sentinel` is **not** attached to the data network, so it cannot reach MySQL, Redis or Kafka even if compromised. It sits behind a Compose profile and is off by default.
+Published ports are bound to 127.0.0.1 only: Apache 8088, core 8080, MySQL 3306, and with the optional profiles Grafana 3000, Prometheus 9090 and Sentinel 8095. `sentinel` is only on the `ops` network, so it cannot reach MySQL, Redis, Kafka or the banks. It sits behind a Compose profile and is off by default.
 
 ## 6. Money model
 

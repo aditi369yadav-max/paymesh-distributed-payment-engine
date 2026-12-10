@@ -26,7 +26,7 @@ Base path `/api/v1`. JSON. Bearer JWT except register and login. Errors are `app
 | POST `/simulation/accounts/{id}/fund` | ADMIN | added to the brief: wallets need a way to get money |
 | GET `/actuator/health`, `/actuator/metrics` | health public, metrics internal | |
 
-`OBSERVER` is the Sentinel role: GET only.
+`OBSERVER` is a GET-only role for a monitoring client. Nothing creates such a user today: Sentinel reads metrics and logs and has no login.
 
 A resource you do not own returns 404, not 403, so ids cannot be probed.
 

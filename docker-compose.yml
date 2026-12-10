@@ -36,7 +36,8 @@ services:
   # monitoring is optional: docker compose --profile monitoring up -d
   prometheus:
     image: prom/prometheus:v3.1.0
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "sentinel"]
+    networks: [default, ops]
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     ports:
@@ -44,7 +45,7 @@ services:
 
   kafka-exporter:
     image: danielqsj/kafka-exporter:v1.8.0
-    profiles: ["monitoring"]
+    profiles: ["monitoring", "sentinel"]
     command: ["--kafka.server=kafka:9092"]
     restart: on-failure
     depends_on:
@@ -109,8 +110,30 @@ services:
       args:
         MODULE: provider-simulator
 
+  # read-only operations assistant, optional: docker compose --profile sentinel up -d
+  # It is only on the "ops" network: no route to MySQL, Redis, Kafka or the banks, and no PayMesh login.
+  sentinel:
+    build: ./sentinel
+    profiles: ["sentinel"]
+    networks: [ops]
+    depends_on:
+      core:
+        condition: service_started
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      CORE_LOG_FILE: /logs/core.log
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # empty: no language model is used
+      SENTINEL_LLM_MODEL: ${SENTINEL_LLM_MODEL:-}
+    volumes:
+      - core-logs:/logs:ro
+    ports:
+      - "127.0.0.1:8095:8000"
+
   core:
     build: .
+    networks: [default, ops]
+    volumes:
+      - core-logs:/logs
     depends_on:
       provider-simulator:
         condition: service_started
@@ -135,9 +158,16 @@ services:
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-20}
       PAYMENT_RATE_LIMIT: ${PAYMENT_RATE_LIMIT:-120}
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs   # one JSON object per line
+      LOGGING_FILE_NAME: /logs/core.log   # the same lines, for Sentinel to read
+      LOGGING_STRUCTURED_FORMAT_FILE: ecs
+      LOGGING_LOGBACK_ROLLINGPOLICY_TOTALSIZECAP: 100MB
       KAFKA_BOOTSTRAP: kafka:9092
     ports:
       - "127.0.0.1:8080:8080"
 
 volumes:
   mysql-data:
+  core-logs:
+
+networks:
+  ops:

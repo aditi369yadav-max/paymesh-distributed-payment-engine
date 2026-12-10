@@ -23,7 +23,8 @@ Early. Payments run end to end against simulated banks publish events and can be
 | Redis rate limiting, metrics, structured logs, Apache, Prometheus and Grafana | tests pass in CI |
 | Failure lab: nine faults injected into the running system | 9 of 9 passed in one local run ([results](docs/failure-lab-results.md)) |
 | Load tests (`load/README.md`) | two bottlenecks fixed; at 100 users a queue still builds ([results](docs/load-results.md)) |
-| Sentinel, web dashboard | not started |
+| Sentinel: alerts from rules and statistics, read-only, optional LLM wording ([details](docs/sentinel.md)) | done; model path not tried with a real key |
+| Web dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
 
@@ -36,10 +37,16 @@ flowchart LR
     core -.-> redis[(Redis)]
     core --> banks[provider simulator]
     core -- outbox --> kafka[[Kafka]] --> notif[notifications]
-    sentinel[Sentinel, read-only] --> core
+    sentinel[Sentinel, read-only] --> prometheus[Prometheus]
 ```
 
 ## Run what exists
+
+Everything, with the Sentinel operations page at http://localhost:8095 (fill in `.env` first):
+
+```bash
+docker compose --profile monitoring --profile sentinel up -d --build
+```
 
 Domain tests (JDK 21 and Maven):
 
