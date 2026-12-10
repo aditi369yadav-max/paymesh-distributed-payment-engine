@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-BASE = "http://localhost:8080/api/v1"
+BASE = "http://127.0.0.1:8080/api/v1"
 BANKS = ("ALPHA", "BETA", "GAMMA")
 
 

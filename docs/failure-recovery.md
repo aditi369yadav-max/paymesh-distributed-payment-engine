@@ -31,6 +31,7 @@ Money is never released or captured on a guess. A payment that cannot be resolve
 | Provider down | connects refused | connect error, health check | `NOT_SENT`, circuit opens, other providers | nothing was sent | half-open probes close the circuit |
 | Provider timeout | no reply in time | read timeout | `UNKNOWN`, verify, void | hold stays until proven | verification loop |
 | Kafka consumer crash | lag grows | consumer lag metric | rebalance | payments unaffected; redelivery de-duplicated | restart resumes from last offset |
+| Application killed | the call in progress is abandoned | lease on `PROCESSING` expires | mark `UNKNOWN`, ask the bank | hold stays until the bank answers | restart picks up due payments |
 | Duplicate request | same key again | unique key | return original | one debit | none needed |
 | DB connection lost | transactions abort | pool errors, health `DOWN` | reject new payments (503) | atomic rollback; if lost after the bank call, payment stays `PROCESSING` | lease expiry, verify |
 | High concurrency | lock waits, pool pressure | latency, pool metrics | row locks serialise per account; rate limit | `CHECK` backstop | retry deadlock victims |

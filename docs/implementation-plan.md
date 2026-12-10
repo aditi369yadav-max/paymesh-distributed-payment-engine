@@ -47,7 +47,7 @@ Folders are created when they get real content.
 
 **Phase 7: Redis, rate limiting, observability.** Metrics, Grafana dashboards, structured logs, Apache. (done)
 
-**Phase 8: failure lab.** Run each scenario and record results.
+**Phase 8: failure lab.** Run each scenario and record results. (done)
 
 **Phase 9: load testing.** Locust, real reports.
 

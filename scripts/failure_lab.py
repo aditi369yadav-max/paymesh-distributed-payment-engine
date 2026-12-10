@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-APP = "http://localhost:8080"
+APP = "http://127.0.0.1:8080"   # not "localhost": Windows tries ::1 first and stalls
 AMOUNT = 12500
 BANKS = ("ALPHA", "BETA", "GAMMA")
 DONE = ("SUCCESS", "FAILED")
@@ -229,6 +229,8 @@ def concurrency(w):
     took = w.settle()
     w.note(f"all accepted payments finished within {took:.0f}s")
     won = sum(p["status"] == "SUCCESS" for p in w.payments())
+    short = sum(p.get("failureCode") == "INSUFFICIENT_FUNDS" for p in w.payments())
+    w.note(f"recorded as FAILED for insufficient funds: {short}")
     w.expect(won <= 10, f"the wallet was not overspent ({won} succeeded)")
 
 
@@ -261,9 +263,11 @@ def core_crash(w):
     for bank in BANKS:
         ok("POST", f"/api/v1/simulation/providers/{bank}/failure?mode=TIMEOUT", w.admin)
     w.pay_many(5)
-    wait_for("a bank call to be in progress",
-             lambda: any(p["status"] == "PROCESSING" for p in w.payments()), 30, 0.1)
-    seen = collections.Counter(p["status"] for p in w.payments())
+    def mid_flight():
+        states = collections.Counter(p["status"] for p in w.payments())
+        return states if states["PROCESSING"] else None
+
+    seen = wait_for("a bank call to be in progress", mid_flight, 30, 0.1)
     stop("core", "kill")
     w.note(f"app killed while payments were: {dict(seen)}")
     start("core")
@@ -276,11 +280,17 @@ def core_crash(w):
 
 
 def redis(w):
+    def average_ms():
+        began = time.time()
+        w.pay_many(5)
+        return (time.time() - began) / 5 * 1000
+
+    usual = average_ms()
+    w.settle()
     before = metric("paymesh_ratelimit_fallback_total")
     stop("redis")
-    began = time.time()
-    w.pay_many(5)
-    w.note(f"Redis stopped: 5 payments accepted, {(time.time() - began) / 5 * 1000:.0f} ms each on average")
+    without = average_ms()
+    w.note(f"time to accept a payment, average of 5: {usual:.0f} ms with Redis, {without:.0f} ms without")
     w.settle()
     used = metric("paymesh_ratelimit_fallback_total") - before
     w.expect(used >= 5, f"the in-memory limiter took over ({used:.0f} times)")
