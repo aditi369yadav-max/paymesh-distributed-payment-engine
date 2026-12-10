@@ -13,7 +13,7 @@ flowchart LR
     n --> pe[(processed_events + notifications)]
 ```
 
-**Built today:** the relay, both topics, the notification consumer and its dead-letter topic. `paymesh.ledger.v1` has no consumer yet, and `PaymentReconciled` arrives with reconciliation. The notification service shares core's MySQL, and the local broker has no volume.
+**Built today:** the relay, both topics, the notification consumer and its dead-letter topic. `paymesh.ledger.v1` and `paymesh.reconciliation.v1` have no consumer yet. The notification service shares core's MySQL, and the local broker has no volume.
 
 ## Topics
 

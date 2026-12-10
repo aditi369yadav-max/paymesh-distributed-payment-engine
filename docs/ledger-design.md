@@ -53,11 +53,15 @@ HAVING b.posted_minor <> COALESCE(SUM(CASE WHEN e.side = a.normal_side THEN e.am
 | Finding | Rule |
 |---|---|
 | `MISSING_LEDGER_ENTRY` | payment `SUCCESS`, `REFUNDED` or `REVERSED` without a `CAPTURE`; `REFUNDED` without `REFUND` |
-| `UNEXPECTED_LEDGER_ENTRY` | any journal for a `PENDING` or `FAILED` payment |
-| `DUPLICATE_ENTRY` | more than one journal of a kind for a payment |
+| `UNEXPECTED_LEDGER_ENTRY` | any journal for an unfinished or `FAILED` payment |
+| `DUPLICATE_ENTRY` | one account posted twice on the same side of a journal (a second journal of a kind is blocked by a unique key) |
 | `AMOUNT_MISMATCH` | payment, journal and settlement amounts differ |
 | `STATUS_MISMATCH` | provider settled something we consider failed, or the reverse |
-| `MISSING_SETTLEMENT` | success older than the grace period with no provider record |
+| `MISSING_SETTLEMENT` | success completed before the bank was asked, with no record there |
+| `UNKNOWN_SETTLEMENT` | the bank reports a charge we never sent |
 | `UNBALANCED_JOURNAL`, `BALANCE_DRIFT`, `ORPHAN_HOLD` | queries above and the hold rule |
+| `PROVIDER_SKIPPED` | a bank did not answer; not counted as a mismatch |
 
-Reconciliation **reports**; it does not silently repair. Fixes are explicit, audited actions that add journals.
+Reconciliation **reports**; it does not repair. A tool for audited corrective journals is not built.
+
+**Limits.** Each run scans all payments, which suits a simulation but not a large ledger. The simulated banks keep records in memory: after a simulator restart, successes never imported before show as `MISSING_SETTLEMENT`.

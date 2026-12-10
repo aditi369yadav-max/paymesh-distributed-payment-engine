@@ -1,5 +1,7 @@
 package io.paymesh.simulator;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.random.RandomGenerator;
 
@@ -40,6 +42,10 @@ public final class Bank {
     /** DOWN refuses new charges, TIMEOUT processes but answers too late, ERROR fails without processing. */
     public enum Failure { DOWN, TIMEOUT, ERROR }
 
+    public record Settlement(String reference, long amountMinor, String currency, Instant settledAt) {
+    }
+
+    private final ConcurrentHashMap<String, Settlement> settled = new ConcurrentHashMap<>();
     private final Behaviour normal;
     private final RandomGenerator random;
     private final ConcurrentHashMap<String, State> charges = new ConcurrentHashMap<>();
@@ -65,6 +71,9 @@ public final class Bank {
         }
         State decided = charges.computeIfAbsent(reference,
                 r -> random.nextDouble() < b.successRate() ? State.SUCCEEDED : State.DECLINED);
+        if (decided == State.SUCCEEDED) {
+            settled.putIfAbsent(reference, new Settlement(reference, amountMinor, "INR", Instant.now()));
+        }
         boolean hang = random.nextDouble() < b.timeoutProbability();
         return new Reply(decided, hang ? b.hangMs() : b.latencyMs(), false);
     }
@@ -100,8 +109,14 @@ public final class Bank {
         configure(normal);
     }
 
-    public void reset() {
-        recover();
-        charges.clear();
+    /** What this bank says it has taken. */
+    public List<Settlement> settlements() {
+        return List.copyOf(settled.values());
+    }
+
+    /** Falsifies a record, so that reconciliation has something to find. */
+    public boolean tamper(String reference, long amountMinor) {
+        return settled.computeIfPresent(reference,
+                (r, s) -> new Settlement(r, amountMinor, s.currency(), s.settledAt())) != null;
     }
 }

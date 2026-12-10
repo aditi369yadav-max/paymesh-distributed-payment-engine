@@ -6,7 +6,7 @@ Payment systems must not debit twice, overspend, lose events or guess after a ti
 
 ## Status
 
-Early. Payments run end to end against simulated banks and publish events; reconciliation and monitoring are not built yet.
+Early. Payments run end to end against simulated banks publish events and can be reconciled; monitoring is not built yet.
 
 | Part | State |
 |---|---|
@@ -18,8 +18,9 @@ Early. Payments run end to end against simulated banks and publish events; recon
 | Wallets, double-entry posting, funding, statements | tests pass in CI |
 | Payment APIs, idempotency, holds, refunds, history | tests pass in CI |
 | Bank simulator, routing, circuit breaker, failover, recovery | tests pass in CI |
-| Transactional outbox, Kafka, notification service, dead-letter topic | written, **awaiting CI** |
-| Reconciliation, Redis, monitoring, load tests, Sentinel, dashboard | not started |
+| Transactional outbox, Kafka, notification service, dead-letter topic | tests pass in CI |
+| Reconciliation with bank settlement reports | written, **awaiting CI** |
+| Redis, monitoring, load tests, Sentinel, dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
 
@@ -65,7 +66,7 @@ Fill in `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, then:
 docker compose up -d --build
 ```
 
-With `SIMULATION_ENABLED=true`, `python scripts/demo.py` walks through a payment, a duplicate request, a bank outage and a timeout.
+With `SIMULATION_ENABLED=true`, `python scripts/demo.py` walks through a payment, a duplicate request, a bank outage, a timeout and reconciliation.
 
 Swagger UI: http://localhost:8080/swagger-ui.html. If you ran the schema check first, the database already has tables and the app will refuse to start; `docker compose down -v` clears it (deletes local data).
 

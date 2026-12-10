@@ -1,5 +1,6 @@
 package io.paymesh.core.provider;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.paymesh.domain.payment.AttemptOutcome;
 import io.paymesh.domain.payment.ProviderState;
@@ -11,6 +12,10 @@ import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -99,6 +104,31 @@ public final class HttpProviderGateway implements ProviderGateway {
     @Override
     public boolean reset() {
         return post("/reset");
+    }
+
+    @Override
+    public Optional<List<Settlement>> settlements(String provider) {
+        return ok(request("/providers/" + provider + "/settlements").GET()).flatMap(body -> {
+            try {
+                JsonNode items = mapper.readTree(body).path("items");
+                if (!items.isArray()) {
+                    return Optional.empty();
+                }
+                List<Settlement> records = new ArrayList<>();
+                for (JsonNode item : items) {
+                    records.add(new Settlement(item.path("reference").asText(), item.path("amountMinor").asLong(),
+                            item.path("currency").asText(), Instant.parse(item.path("settledAt").asText())));
+                }
+                return Optional.of(records);
+            } catch (IOException | DateTimeParseException e) {
+                return Optional.empty();
+            }
+        });
+    }
+
+    @Override
+    public boolean tamperSettlement(String provider, String reference, long amountMinor) {
+        return post("/providers/" + provider + "/charges/" + reference + "/tamper?amountMinor=" + amountMinor);
     }
 
     private boolean post(String path) {

@@ -28,6 +28,8 @@ class HttpProviderGatewayTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newCachedThreadPool());
         reply("/providers/OK/", 200, "{\"state\":\"SUCCEEDED\"}", 0);
+        reply("/providers/OK/settlements", 200, "{\"items\":[{\"reference\":\"r\",\"amountMinor\":500,"
+                + "\"currency\":\"INR\",\"settledAt\":\"2026-01-01T00:00:00Z\"}]}", 0);
         reply("/providers/NO/", 200, "{\"state\":\"DECLINED\"}", 0);
         reply("/providers/FULL/", 200, "{\"state\":\"REJECTED\"}", 0);
         reply("/providers/BROKEN/", 500, "", 0);
@@ -48,6 +50,13 @@ class HttpProviderGatewayTest {
         assertEquals(AttemptOutcome.DECLINED, charge("NO"));
         assertEquals(AttemptOutcome.REJECTED, charge("FULL"));
         assertEquals(ProviderState.SUCCEEDED, gateway.status("OK", "r"));
+    }
+
+    @Test
+    void readsSettlementReportsAndSaysWhenItCannot() {
+        assertEquals(500, gateway.settlements("OK").orElseThrow().get(0).amountMinor());
+        assertEquals(true, gateway.settlements("BROKEN").isEmpty());
+        assertEquals(true, gateway.settlements("GARBAGE").isEmpty());
     }
 
     @Test

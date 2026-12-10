@@ -35,7 +35,8 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      # just open the port: the Kafka CLI tools would start a whole extra JVM on every check
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9092"]
       interval: 10s
       timeout: 10s
       retries: 15

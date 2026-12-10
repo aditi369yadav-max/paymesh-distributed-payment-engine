@@ -19,8 +19,9 @@ Base path `/api/v1`. JSON. Bearer JWT except register and login. Errors are `app
 | GET `/routing/providers`, `/routing/metrics` | ADMIN, OPERATOR, OBSERVER | |
 | GET `/payments/{id}/attempts` | ADMIN, OPERATOR, OBSERVER | which banks were tried |
 | PUT `/routing/strategy` | ADMIN | audited |
-| POST `/reconciliation/run` | OPERATOR | |
-| GET `/reconciliation/reports` | OPERATOR, OBSERVER | |
+| POST `/reconciliation/run` | ADMIN, OPERATOR | audited |
+| GET `/reconciliation/reports`, `/reports/{id}` | ADMIN, OPERATOR, OBSERVER | |
+| POST `/simulation/providers/{code}/settlements/{reference}/tamper` | ADMIN | falsifies the simulated bank's record |
 | POST `/simulation/providers/{id}/failure`, `/recovery`, `/simulation/reset` | ADMIN | disabled unless `SIMULATION_ENABLED=true` |
 | POST `/simulation/accounts/{id}/fund` | ADMIN | added to the brief: wallets need a way to get money |
 | GET `/actuator/health`, `/actuator/metrics` | health public, metrics internal | |

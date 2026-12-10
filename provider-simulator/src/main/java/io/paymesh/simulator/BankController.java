@@ -1,5 +1,6 @@
 package io.paymesh.simulator;
 
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,6 +49,18 @@ public class BankController {
         return new StateResponse(bank(code).voidReference(reference));
     }
 
+    @GetMapping("/providers/{code}/settlements")
+    public Map<String, List<Bank.Settlement>> settlements(@PathVariable String code) {
+        return Map.of("items", bank(code).settlements());
+    }
+
+    @PostMapping("/providers/{code}/charges/{reference}/tamper")
+    public void tamper(@PathVariable String code, @PathVariable String reference, @RequestParam long amountMinor) {
+        if (!bank(code).tamper(reference, amountMinor)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no such settlement");
+        }
+    }
+
     @GetMapping("/providers/{code}/health")
     public Map<String, Boolean> health(@PathVariable String code) {
         return Map.of("available", bank(code).available());
@@ -70,7 +83,7 @@ public class BankController {
 
     @PostMapping("/reset")
     public void reset() {
-        banks.byCode().values().forEach(Bank::reset);
+        banks.byCode().values().forEach(Bank::recover);   // charges are kept
     }
 
     private Bank bank(String code) {

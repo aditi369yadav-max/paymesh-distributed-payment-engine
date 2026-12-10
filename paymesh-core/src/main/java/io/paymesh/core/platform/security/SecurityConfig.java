@@ -59,6 +59,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/routing/**", "/api/v1/payments/*/attempts")
                             .hasAnyRole("ADMIN", "OPERATOR", "OBSERVER")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/routing/strategy").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/reconciliation/**")
+                            .hasAnyRole("ADMIN", "OPERATOR", "OBSERVER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/reconciliation/run")
+                            .hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers(HttpMethod.GET, "/**").authenticated()
                         // OBSERVER (the Sentinel role) is deliberately missing: it can never write
                         .anyRequest().hasAnyRole("CUSTOMER", "MERCHANT", "OPERATOR", "ADMIN"))

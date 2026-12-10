@@ -68,6 +68,17 @@ public class SimulationController {
         audit(jwt, "RECOVER_PROVIDER", code);
     }
 
+    /** Alters the simulated bank's own record. PayMesh's payments and ledger are not touched. */
+    @PostMapping("/providers/{code}/settlements/{reference}/tamper")
+    public void tamper(@PathVariable String code, @PathVariable String reference, @RequestParam long amountMinor,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (!reference.matches("[A-Za-z0-9-]{1,64}") || amountMinor < 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Invalid reference or amount");
+        }
+        told(providers.tamperSettlement(known(code), reference, amountMinor));
+        audit(jwt, "TAMPER_SETTLEMENT", code);
+    }
+
     /** Restores the banks and forgets what routing learned. Payments and the ledger are untouched. */
     @PostMapping("/reset")
     public void reset(@AuthenticationPrincipal Jwt jwt) {

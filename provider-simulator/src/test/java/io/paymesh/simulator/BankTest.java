@@ -38,6 +38,15 @@ class BankTest {
     }
 
     @Test
+    void settlementsListOnlyMoneyTakenAndCanBeFalsified() {
+        bank.charge("a", 500);
+        bank.voidReference("b");
+        assertEquals(1, bank.settlements().size());
+        assertTrue(bank.tamper("a", 499));
+        assertEquals(499, bank.settlements().get(0).amountMinor());
+    }
+
+    @Test
     void timeoutMovesMoneyButErrorDoesNot() {
         bank.fail(Bank.Failure.TIMEOUT);
         assertEquals(5_000, bank.charge("slow", 500).delayMs());

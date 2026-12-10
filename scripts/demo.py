@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Walk a running PayMesh through a normal payment, a duplicate, a bank outage and a timeout.
+"""Walk a running PayMesh through a normal payment, a duplicate, a bank outage, a timeout and reconciliation.
 
 Needs only Python 3. Reads ADMIN_EMAIL and ADMIN_PASSWORD from .env, and the app must be running
 with SIMULATION_ENABLED=true. Everything is fake money.
@@ -88,11 +88,18 @@ def main():
                 note = "  (no answer at first; confirmed by asking the bank)"
             print(f"   attempt {attempt['attemptNo']}: Bank {attempt['provider']} {attempt['outcome']}{note}")
 
+    mine = []
+
+    def reconcile():
+        report = call("POST", "/reconciliation/run", admin)[1]
+        return call("GET", f"/reconciliation/reports/{report['reportId']}", admin)[1]["items"]
+
     try:
         print("\n1. A normal payment of Rs 125")
         key = uuid.uuid4().hex
         first = pay(key)[1]["paymentId"]
         watch(first)
+        mine.append(first)
 
         print("\n2. The same request sent again (same Idempotency-Key)")
         code, again = pay(key)
@@ -101,13 +108,34 @@ def main():
         print("\n3. Bank Alpha and Bank Beta are down")
         for bank in ("ALPHA", "BETA"):
             call("POST", f"/simulation/providers/{bank}/failure?mode=DOWN", admin)
-        watch(pay(uuid.uuid4().hex)[1]["paymentId"])
+        mine.append(pay(uuid.uuid4().hex)[1]["paymentId"])
+        watch(mine[-1])
 
         print("\n4. Every bank takes the money but answers too late")
         call("POST", "/simulation/reset", admin)
         for bank in BANKS:
             call("POST", f"/simulation/providers/{bank}/failure?mode=TIMEOUT", admin)
-        watch(pay(uuid.uuid4().hex)[1]["paymentId"])
+        mine.append(pay(uuid.uuid4().hex)[1]["paymentId"])
+        watch(mine[-1])
+
+        print("\n5. Reconciliation: PayMesh's books against the banks' records")
+        call("POST", "/simulation/reset", admin)
+        items = reconcile()
+        ours = [i for i in items if i["resourceId"] in mine]
+        print(f"   problems with these payments: {len(ours)}")
+        if len(items) > len(ours):
+            print(f"   other findings: {len(items) - len(ours)} (older payments: "
+                  "the simulated banks forget charges when restarted)")
+        charged = [(p, a) for p in mine for a in call("GET", f"/payments/{p}/attempts", admin)[1]
+                   if a["outcome"] == "SUCCESS"]
+        if charged:
+            payment, attempt = charged[0]
+            print(f"   now Bank {attempt['provider']} wrongly reports Rs 99 for one of them")
+            call("POST", f"/simulation/providers/{attempt['provider']}/settlements/"
+                         f"{attempt['reference']}/tamper?amountMinor=9900", admin)
+            for item in reconcile():
+                if item["resourceId"] == payment:
+                    print(f"   found: {item['findingType']} - {item['message']}")
     finally:
         call("POST", "/simulation/reset", admin)
 

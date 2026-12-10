@@ -3,8 +3,10 @@ package io.paymesh.core;
 import io.paymesh.core.provider.ProviderGateway;
 import io.paymesh.domain.payment.AttemptOutcome;
 import io.paymesh.domain.payment.ProviderState;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -20,6 +22,10 @@ public class FakeBanks implements ProviderGateway {
     private record Script(AttemptOutcome told, ProviderState recorded, boolean crash) {
     }
 
+    private record Taken(String provider, long amountMinor) {
+    }
+
+    private final Map<String, Taken> taken = new ConcurrentHashMap<>();
     private final Queue<Script> scripts = new ConcurrentLinkedQueue<>();
     private final Map<String, ProviderState> books = new ConcurrentHashMap<>();
     public final List<String> charged = new CopyOnWriteArrayList<>();
@@ -39,10 +45,33 @@ public class FakeBanks implements ProviderGateway {
     public void clear() {
         scripts.clear();
         books.clear();
+        taken.clear();
         charged.clear();
         providersCalled.clear();
         statusUnreachable = false;
         allUnhealthy = false;
+    }
+
+    public void changeSettledAmount(String reference, long amountMinor) {
+        taken.computeIfPresent(reference, (r, t) -> new Taken(t.provider(), amountMinor));
+    }
+
+    public void forget(String reference) {
+        taken.remove(reference);
+    }
+
+    @Override
+    public Optional<List<Settlement>> settlements(String provider) {
+        return Optional.of(taken.entrySet().stream()
+                .filter(e -> e.getValue().provider().equals(provider))
+                .map(e -> new Settlement(e.getKey(), e.getValue().amountMinor(), "INR", Instant.now()))
+                .toList());
+    }
+
+    @Override
+    public boolean tamperSettlement(String provider, String reference, long amountMinor) {
+        changeSettledAmount(reference, amountMinor);
+        return true;
     }
 
     @Override
@@ -55,6 +84,9 @@ public class FakeBanks implements ProviderGateway {
         }
         if (script.recorded() != null) {
             books.put(reference, script.recorded());
+        }
+        if (script.recorded() == ProviderState.SUCCEEDED) {
+            taken.put(reference, new Taken(provider, amountMinor));
         }
         if (script.crash()) {
             throw new IllegalStateException("simulated crash");

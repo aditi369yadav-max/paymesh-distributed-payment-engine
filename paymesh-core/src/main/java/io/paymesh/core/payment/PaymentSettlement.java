@@ -67,6 +67,16 @@ public class PaymentSettlement {
         });
     }
 
+    /** Announces, once, that the bank's records agree with ours about this payment. */
+    public void markReconciled(String paymentId) {
+        transactions.run(() -> {
+            if (store.markReconciled(paymentId)) {
+                store.reconciledEvent(paymentId);
+            }
+            return null;
+        });
+    }
+
     private Payment lock(String paymentId) {
         return store.lock(paymentId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "PAYMENT_NOT_FOUND", "No such payment"));

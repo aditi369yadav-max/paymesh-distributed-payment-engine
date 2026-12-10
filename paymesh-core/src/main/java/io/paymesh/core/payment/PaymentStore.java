@@ -164,6 +164,21 @@ class PaymentStore {
                 .update();
     }
 
+    boolean markReconciled(String paymentId) {
+        return jdbc.sql("UPDATE payment_transactions SET reconciled_at = CURRENT_TIMESTAMP(6) "
+                        + "WHERE public_id = ? AND reconciled_at IS NULL")
+                .param(paymentId)
+                .update() == 1;
+    }
+
+    void reconciledEvent(String paymentId) {
+        jdbc.sql("INSERT INTO outbox_events (event_id, topic, event_type, aggregate_id, aggregate_version, payload) "
+                        + "SELECT ?, 'paymesh.reconciliation.v1', 'PaymentReconciled', public_id, version, "
+                        + "JSON_OBJECT('paymentId', public_id) FROM payment_transactions WHERE public_id = ?")
+                .params(UUID.randomUUID().toString(), paymentId)
+                .update();
+    }
+
     private static Payment map(ResultSet rs, int row) throws SQLException {
         long payeeOwner = rs.getLong("payee_owner_id");
         Long payeeOwnerId = rs.wasNull() ? null : payeeOwner;

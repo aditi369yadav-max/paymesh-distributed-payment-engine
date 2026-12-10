@@ -14,6 +14,11 @@ class Topics {
     }
 
     @Bean
+    NewTopic reconciliationTopic() {
+        return TopicBuilder.name("paymesh.reconciliation.v1").partitions(3).replicas(1).build();
+    }
+
+    @Bean
     NewTopic ledgerTopic() {
         return TopicBuilder.name("paymesh.ledger.v1").partitions(6).replicas(1).build();
     }

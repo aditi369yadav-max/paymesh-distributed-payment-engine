@@ -41,9 +41,9 @@ Folders are created when they get real content.
 
 **Phase 4: providers and routing.** Simulator, strategies wired in, timeouts, circuit breaker, verification and recovery workers. (done)
 
-**Phase 5: outbox and Kafka.** Relay, consumers, de-duplication, DLT, notification service. (written, awaiting CI)
+**Phase 5: outbox and Kafka.** Relay, consumers, de-duplication, DLT, notification service. (done)
 
-**Phase 6: reconciliation.** Settlement import, checks, reports, injected-mismatch tests.
+**Phase 6: reconciliation.** Settlement import, checks, reports, injected-mismatch tests. (written, awaiting CI)
 
 **Phase 7: Redis, rate limiting, observability.** Metrics, Grafana dashboards, structured logs, Apache.
 
