@@ -1,4 +1,5 @@
 """Alerts come from here, from fixed queries, thresholds and statistics. No language model is involved."""
+import re
 from dataclasses import asdict, dataclass
 from statistics import median
 
@@ -129,12 +130,29 @@ def unusual_traffic(prom):
                     "Current traffic looks unlike anything in the past hour", advisory=True)
 
 
+DATABASE_TROUBLE = re.compile(
+    r"Communications link failure|Connection is not available|database unavailable|SQLState: 08")
+
+
+def from_logs(errors: list[dict]):
+    """Only what was logged in the last two minutes: older lines are history, not the current state."""
+    database = sum(e["recent"] for e in errors if DATABASE_TROUBLE.search(e["message"]))
+    if database:
+        yield Alert("database", "mysql", "critical",
+                    f"The application logged {database} database connection errors in the last 2 minutes")
+        return   # the other errors are most likely the same fault seen from elsewhere
+    other = sum(e["recent"] for e in errors if e["level"] == "ERROR")
+    if other:
+        yield Alert("errors_logged", "core", "warning",
+                    f"The application logged {other} errors in the last 2 minutes")
+
+
 DETECTORS = [app_down, banks, queues, latency_spikes, unusual_traffic]
 
 
-def run_all(prom) -> tuple[list[Alert], list[str]]:
+def run_all(prom, errors: list[dict] | None = None) -> tuple[list[Alert], list[str]]:
     """Returns the alerts, and the checks that could not run. A check that cannot run is never a pass."""
-    alerts, blind = [], []
+    alerts, blind = list(from_logs(errors or [])), []
     for detector in DETECTORS:
         try:
             alerts.extend(list(detector(prom)))

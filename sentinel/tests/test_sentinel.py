@@ -102,7 +102,7 @@ def test_logs_are_filtered_grouped_and_redacted(tmp_path):
     ]), encoding="utf-8")
     found = recent_errors(str(log))
     assert found == [{"level": "ERROR", "logger": "PaymentExecutor",
-                      "message": "execution step failed for payment <id>", "count": 2}]
+                      "message": "execution step failed for payment <id>", "count": 2, "recent": 2}]
 
 
 def test_secrets_never_leave():
@@ -161,3 +161,27 @@ def test_with_a_model_only_checked_text_is_shown_and_its_failure_changes_nothing
     for client in (client_replying(200, good.replace("120", "999")), client_replying(500, "")):
         result = client.post("/ask", json=question).json()
         assert result["explanation"] is None and "120 events" in result["answer"]
+
+
+def report_with(tmp_path, *lines):
+    (tmp_path / "core.log").write_text("\n".join(lines), encoding="utf-8")
+    return TestClient(create_app(FakePrometheus(), str(tmp_path / "core.log"))).get("/report").json()
+
+
+def test_database_errors_in_the_log_are_never_reported_as_ok(tmp_path):
+    # the lines a real run produced with MySQL stopped, while every metric still looked normal
+    report = report_with(
+        tmp_path,
+        log_line("ERROR", "Unexpected error occurred in scheduled task"),
+        log_line("ERROR", "HikariPool-1 - Connection is not available, request timed out after 3001ms"),
+        log_line("ERROR", "Communications link failure"),
+        log_line("WARN", "SQL Error: 0, SQLState: 08S01"))
+    assert report["status"] == "critical"
+    assert [a["kind"] for a in report["alerts"]] == ["database"]
+    assert "3 database connection errors" in report["alerts"][0]["message"]
+
+
+def test_other_fresh_errors_need_attention_and_old_ones_do_not(tmp_path):
+    assert report_with(tmp_path, log_line("ERROR", "unhandled error"))["status"] == "attention"
+    old = report_with(tmp_path, log_line("ERROR", "Communications link failure", age_seconds=600))
+    assert old["status"] == "ok" and old["logs"][0]["count"] == 1

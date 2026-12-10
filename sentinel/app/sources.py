@@ -41,7 +41,7 @@ class Prometheus:
         return response.json()["data"]["result"]
 
 
-def recent_errors(path: str, minutes: int = 15, tail_bytes: int = 2_000_000) -> list[dict]:
+def recent_errors(path: str, minutes: int = 15, tail_bytes: int = 2_000_000, now_minutes: int = 2) -> list[dict]:
     """ERROR and WARN lines from the last few minutes, grouped and redacted. Raises OSError if unreadable."""
     with open(path, "rb") as log:
         log.seek(0, 2)
@@ -50,6 +50,7 @@ def recent_errors(path: str, minutes: int = 15, tail_bytes: int = 2_000_000) -> 
         lines = log.read().decode("utf-8", errors="replace").splitlines()
 
     since = time.time() - minutes * 60
+    fresh = time.time() - now_minutes * 60
     groups: dict[tuple, dict] = {}
     for line in lines:
         try:
@@ -59,13 +60,16 @@ def recent_errors(path: str, minutes: int = 15, tail_bytes: int = 2_000_000) -> 
             if level not in ("ERROR", "WARN"):
                 continue
             stamp = re.sub(r"(\.\d{6})\d+", r"\1", entry["@timestamp"]).replace("Z", "+00:00")
-            if datetime.fromisoformat(stamp).astimezone(timezone.utc).timestamp() < since:
+            logged = datetime.fromisoformat(stamp).astimezone(timezone.utc).timestamp()
+            if logged < since:
                 continue
             logger = (log_fields.get("logger") or entry.get("log.logger", "?")).rsplit(".", 1)[-1]
             message = redact(str(entry.get("message", "")))[:200]
         except (ValueError, KeyError, TypeError):
             continue   # a half-written or foreign line
         key = (level, logger, re.sub(r"\d+", "#", message))
-        group = groups.setdefault(key, {"level": level, "logger": logger, "message": message, "count": 0})
+        group = groups.setdefault(key, {"level": level, "logger": logger, "message": message,
+                                        "count": 0, "recent": 0})
         group["count"] += 1
+        group["recent"] += logged >= fresh
     return sorted(groups.values(), key=lambda g: (g["level"] != "ERROR", -g["count"]))

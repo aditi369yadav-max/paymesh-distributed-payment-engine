@@ -31,7 +31,7 @@ Set `ANTHROPIC_API_KEY` in `.env` to have a model reword findings. Without it no
 
 1. On each request Sentinel queries Prometheus and reads the last 15 minutes of errors and warnings from the log.
 2. **Detectors raise alerts, not the LLM.**
-   * Rules with fixed thresholds: application down, unhealthy bank, open circuit, bank error rate, payment and `UNKNOWN` backlog, unpublished events, consumer lag, reconciliation mismatches.
+   * Rules with fixed thresholds: application down, unhealthy bank, open circuit, bank error rate, payment and `UNKNOWN` backlog, unpublished events, consumer lag, reconciliation mismatches, and database or other errors logged in the last 2 minutes.
    * Statistics: robust z-score (median and MAD) over the last hour for latency spikes (needs 10 minutes of history).
    * scikit-learn `IsolationForest` for unusual traffic, labelled *advisory* (needs 20 minutes of history).
 3. Each alert has an id and states the values it rests on. A check that cannot run is reported, and the status is then `unknown`, never `ok`.

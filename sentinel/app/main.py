@@ -16,11 +16,12 @@ def create_app(prom: Prometheus, log_file: str, llm=None) -> FastAPI:
     app = FastAPI(title="PayMesh Sentinel", description="Read-only operations assistant")
 
     def build() -> dict:
-        alerts, blind = detectors.run_all(prom)
         try:
-            logs = recent_errors(log_file)
+            logs, unread = recent_errors(log_file), []
         except OSError:
-            logs, blind = None, blind + ["application log: not readable"]
+            logs, unread = None, ["application log: not readable"]
+        alerts, blind = detectors.run_all(prom, logs)
+        blind += unread
         causes = explain.hypotheses(alerts, logs or [])
         if any(a.severity == "critical" for a in alerts):
             status = "critical"

@@ -9,11 +9,13 @@ import io.paymesh.domain.payment.AttemptOutcome;
 import io.paymesh.domain.routing.ProviderRouter;
 import io.paymesh.domain.routing.ProviderSnapshot;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -87,9 +89,21 @@ public class ProviderRouting {
     }
 
     public void refreshHealth() {
-        for (Config c : configured()) {
-            health.put(c.code(), gateway.healthy(c.code()));
-            breaker(c.code());   // so its metrics exist before the first payment
+        for (String code : knownCodes()) {
+            health.put(code, gateway.healthy(code));
+            breaker(code);   // so its metrics exist before the first payment
+        }
+    }
+
+    /** Without the database, keep checking the banks already seen: their health must not freeze. */
+    private Collection<String> knownCodes() {
+        try {
+            return configured().stream().map(Config::code).toList();
+        } catch (DataAccessException unavailable) {
+            if (breakers.isEmpty()) {
+                throw unavailable;
+            }
+            return List.copyOf(breakers.keySet());
         }
     }
 

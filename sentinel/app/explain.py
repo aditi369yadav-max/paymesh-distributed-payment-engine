@@ -18,6 +18,9 @@ def hypotheses(alerts: list[Alert], errors: list[dict]) -> list[dict]:
     def add(text, *kinds):
         found.append({"text": text, "evidence": ids(*kinds)})
 
+    if "database" in by_kind:
+        add("The database is probably down or unreachable. Payments cannot be accepted, and readings that "
+            "come from the database may be missing or stale.", "database")
     if "app_down" in by_kind:
         add("The application is down or still starting; other readings may be stale.", "app_down")
     troubled = sorted({a.subject for k in ("bank_unhealthy", "circuit_open", "bank_errors")
@@ -69,6 +72,7 @@ def summary(alerts: list[Alert], causes: list[dict], errors: list[dict], blind: 
 
 # A question can only select one of these. Nothing typed by anyone is ever run as a query.
 INTENTS = {
+    "database": (r"database|mysql|\bdb\b", ("database",)),
     "banks": (r"bank|provider|circuit|rout", ("bank_unhealthy", "circuit_open", "bank_errors", "latency_spike")),
     "latency": (r"slow|latenc|speed|fast", ("latency_spike",)),
     "kafka": (r"kafka|event|consumer|lag|notif|outbox",
@@ -90,7 +94,7 @@ def classify(question: str) -> str:
 
 def answer(intent: str, report: dict) -> str:
     if intent == "unsupported":
-        return ("I can only answer about: banks, latency, the payment queue, Kafka, reconciliation, "
+        return ("I can only answer about: the database, banks, latency, the payment queue, Kafka, reconciliation, "
                 "errors and the overall status. I cannot make or change payments.")
     if intent == "overview":
         return report["summary"]
