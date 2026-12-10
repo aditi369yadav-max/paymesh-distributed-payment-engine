@@ -6,6 +6,12 @@ Measured results are in `load-results.md`; how to repeat them is in `load/README
 
 At 20 users the first run (commit f0d7ae4) accepted 13.2 payments a second and finished 2.2 a second, so half took more than 66 s. The cause was that one thread ran payments one after another, spending most of its time waiting for a bank. Payments now run on parallel workers (`PAYMENT_WORKERS`, default 16), each claimed only when a worker is free. A worker holds no database connection while it waits for the bank.
 
+After that change (commit 37886f8) 20 users were served in step: 13.0 finished a second, p50 0.4 s.
+
+## Second finding: the queue query slowed down as history grew
+
+At 100 users the same commit finished only 11.8 to 14.5 payments a second while loaded, and a queue built up. One contributor, measured separately on MySQL 8.0: with 12,000 payments and 2,657 queued, the query that picks the next one walked 9,344 rows of finished history (4 ms). It is now one query per status on the `(status, next_action_at)` index, under 0.1 ms. Whether that was the main limit is **not yet established**; the report now records the time spent picking, executing and calling the bank.
+
 ## Plan (Phase 9, Python Locust)
 
 | Scenario | Users | Checks afterwards |

@@ -1,5 +1,7 @@
 package io.paymesh.core.payment;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.paymesh.core.provider.ProviderGateway;
 import io.paymesh.core.routing.ProviderRouting;
 import io.paymesh.domain.algorithms.Backoff;
@@ -47,11 +49,13 @@ public class PaymentExecutor {
     private final OutcomePolicy policy;
     private final Backoff backoff;
     private final Semaphore slots;
+    private final Timer claimTime;
+    private final Timer stepTime;
     private final ExecutorService workers;
 
     PaymentExecutor(PaymentStore store, AttemptStore attempts, PaymentTransactions transactions,
             PaymentSettlement settlement, ProviderRouting routing, ProviderGateway gateway,
-            ExecutionProperties properties) {
+            ExecutionProperties properties, MeterRegistry meters) {
         this.store = store;
         this.attempts = attempts;
         this.transactions = transactions;
@@ -62,6 +66,8 @@ public class PaymentExecutor {
         this.policy = new OutcomePolicy(properties.maxAttempts());
         this.backoff = new Backoff(properties.retryDelay(), properties.maxDelay());
         this.slots = new Semaphore(properties.concurrency());
+        this.claimTime = meters.timer("paymesh.execution.claim");
+        this.stepTime = meters.timer("paymesh.execution.step");
         this.workers = Executors.newFixedThreadPool(properties.concurrency(),
                 Thread.ofPlatform().name("payment-worker-", 1).factory());
     }
@@ -75,13 +81,15 @@ public class PaymentExecutor {
         while (slots.tryAcquire()) {
             boolean handedOver = false;
             try {
+                Timer.Sample sample = Timer.start();
                 Optional<String> next = claim(null);
                 if (next.isEmpty()) {
                     break;
                 }
+                sample.stop(claimTime);
                 workers.execute(() -> {
                     try {
-                        step(next.get());
+                        stepTime.record(() -> step(next.get()));
                     } finally {
                         slots.release();
                     }

@@ -88,22 +88,33 @@ class PaymentStore {
         }
     }
 
+    private static final String DUE = "status = '%s' AND next_action_at <= CURRENT_TIMESTAMP(6) "
+            + "AND (lease_until IS NULL OR lease_until < CURRENT_TIMESTAMP(6))";
+    private static final String ABANDONED = "status = 'PROCESSING' AND lease_until < CURRENT_TIMESTAMP(6)";
+
     /**
-     * Locks one payment that needs work, skipping any that another worker is claiming right now.
-     * PROCESSING is only due once its lease has run out. Pass null to take any.
+     * Locks the next payment that needs work, skipping ones other workers hold. One query per status
+     * so each reads only the {@code (status, next_action_at)} index: a combined query ordered by id
+     * made MySQL walk the whole payment history once the queue grew. Work that already holds money at
+     * a bank comes first, so a long queue of new payments cannot starve it.
      */
     Optional<String> nextDue(String only) {
-        String sql = "SELECT public_id FROM payment_transactions WHERE "
-                + "((status IN ('PENDING', 'UNKNOWN') AND next_action_at <= CURRENT_TIMESTAMP(6) "
-                + "AND (lease_until IS NULL OR lease_until < CURRENT_TIMESTAMP(6))) "
-                + "OR (status = 'PROCESSING' AND lease_until < CURRENT_TIMESTAMP(6))) "
-                + (only == null ? "" : "AND public_id = ? ")
-                + "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED";
-        JdbcClient.StatementSpec statement = jdbc.sql(sql);
-        if (only != null) {
-            statement = statement.param(only);
+        for (String condition : List.of(ABANDONED, DUE.formatted("UNKNOWN"), DUE.formatted("PENDING"))) {
+            String sql = "SELECT public_id FROM payment_transactions "
+                    + (only == null ? "FORCE INDEX (ix_payments_due) " : "")
+                    + "WHERE " + condition
+                    + (only == null ? " ORDER BY next_action_at" : " AND public_id = ?")
+                    + " LIMIT 1 FOR UPDATE SKIP LOCKED";
+            JdbcClient.StatementSpec statement = jdbc.sql(sql);
+            if (only != null) {
+                statement = statement.param(only);
+            }
+            Optional<String> found = statement.query(String.class).optional();
+            if (found.isPresent()) {
+                return found;
+            }
         }
-        return statement.query(String.class).optional();
+        return Optional.empty();
     }
 
     void lease(String paymentId, Duration duration) {

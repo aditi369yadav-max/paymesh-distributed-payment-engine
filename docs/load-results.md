@@ -24,3 +24,47 @@ Written by `load/run.py`, exactly as measured. A laptop's numbers describe that 
 - time from accepted to finished (s): p50 66.1, p95 126.1, p99 128.7
 - money checks: all passed
 
+## normal, 20 users, 30s (2026-12-10 23:37)
+
+- commit 37886f8; Windows, 8 logical CPUs; Docker has 8 CPUs, 3747844096 bytes of memory; load generator on the same machine
+- create requests: 396, 13.0/s, 0 errors
+- time to accept (ms): p50 63, p95 330, p99 570
+- payments finished during the load: 395, 13.0/s
+- still waiting when the load stopped: 1; queue emptied in 2s
+- payments: 27 FAILED, 369 SUCCESS
+- time from accepted to finished (s): p50 0.4, p95 1.6, p99 3.0
+- money checks: all passed
+
+## normal, 100 users, 61s (2026-12-10 23:39)
+
+- commit 37886f8; Windows, 8 logical CPUs; Docker has 8 CPUs, 3747844096 bytes of memory; load generator on the same machine
+- create requests: 3488, 57.4/s, 0 errors
+- time to accept (ms): p50 99, p95 450, p99 770
+- payments finished during the load: 827, 13.6/s
+- still waiting when the load stopped: 2657; queue emptied in 104s
+- payments: 171 FAILED, 3317 SUCCESS
+- time from accepted to finished (s): p50 63.7, p95 99.8, p99 102.9
+- money checks: all passed
+
+## duplicates, 100 users, 31s (2026-12-10 23:43)
+
+- commit 37886f8; Windows, 8 logical CPUs; Docker has 8 CPUs, 3747844096 bytes of memory; load generator on the same machine
+- create requests: 3314, 107.5/s, 0 errors
+- time to accept (ms): p50 130, p95 630, p99 1000
+- payments finished during the load: 365, 11.8/s
+- still waiting when the load stopped: 1289; queue emptied in 57s
+- payments: 45 FAILED, 1612 SUCCESS
+- time from accepted to finished (s): p50 34.0, p95 55.5, p99 56.4
+- money checks: all passed
+
+## bank-down, 100 users, 31s (2026-12-10 23:45)
+
+- commit 37886f8; Windows, 8 logical CPUs; Docker has 8 CPUs, 3747844096 bytes of memory; load generator on the same machine
+- create requests: 1783, 58.0/s, 0 errors
+- time to accept (ms): p50 67, p95 190, p99 370
+- payments finished during the load: 447, 14.5/s
+- still waiting when the load stopped: 1335; queue emptied in 66s
+- payments: 137 FAILED, 1646 SUCCESS
+- time from accepted to finished (s): p50 35.9, p95 64.0, p99 65.5
+- money checks: all passed
+

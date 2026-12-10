@@ -51,6 +51,15 @@ def metric(host, name):
                if line.startswith(name) and line[len(name):][:1] in ("{", " "))
 
 
+TIMERS = {"picking the next payment": "paymesh_execution_claim_seconds",
+          "one execution step": "paymesh_execution_step_seconds",
+          "one bank call": "paymesh_provider_calls_seconds"}
+
+
+def timers(host):
+    return {label: (metric(host, name + "_sum"), metric(host, name + "_count")) for label, name in TIMERS.items()}
+
+
 def sql(query):
     done = subprocess.run(
         ["docker", "compose", "exec", "-T", "mysql", "sh", "-c",
@@ -126,6 +135,7 @@ def prepare(environment, **_):
             api("POST", host, "/api/v1/simulation/providers/ALPHA/failure?mode=DOWN", admin)
         WORLD["admin"] = admin
         WORLD["settled"] = metric(host, "paymesh_payments_settled_total")
+        WORLD["timers"] = timers(host)
     except Exception as error:
         print(f"Setup failed: {error}")
         if "429" in str(error):
@@ -182,6 +192,11 @@ def report(environment, **_):
     print(f"Load finished. {waiting} payments still waiting; letting the queue empty...")
     drain, left = wait_for_empty_queue(host, DRAIN_LIMIT)
     api("POST", host, "/api/v1/simulation/reset", WORLD["admin"])
+    inside = []
+    for label, (total, count) in timers(host).items():
+        was_total, was_count = WORLD["timers"][label]
+        if count > was_count:
+            inside.append(f"{label} {(total - was_total) / (count - was_count) * 1000:.0f}")
 
     mine = ",".join("'%s'" % account for _, account in WORLD["customers"])
     payments = f"FROM payment_transactions p JOIN accounts a ON a.id = p.payer_account_id WHERE a.public_id IN ({mine})"
@@ -213,6 +228,8 @@ def report(environment, **_):
     if took:
         lines.append("- time from accepted to finished (s): p50 %.1f, p95 %.1f, p99 %.1f"
                      % tuple(took[min(len(took) - 1, int(len(took) * q))] for q in (0.5, 0.95, 0.99)))
+    if inside:
+        lines.append("- inside the app, average ms: " + ", ".join(inside))
     bad = {name: n for name, n in broken.items() if n}
     lines.append("- money checks: all passed" if not bad else f"- **money checks FAILED**: {json.dumps(bad)}")
 
