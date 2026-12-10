@@ -1,6 +1,6 @@
 # Failure recovery and fault tolerance
 
-> These are **design expectations**. None has been exercised yet. Results go here when the failure lab runs (Phase 8).
+> The tables below describe the **design**. What actually happened when each part was broken is in `failure-lab-results.md`, written by `python scripts/failure_lab.py`.
 
 ## Overview
 
@@ -34,6 +34,6 @@ Money is never released or captured on a guess. A payment that cannot be resolve
 | Duplicate request | same key again | unique key | return original | one debit | none needed |
 | DB connection lost | transactions abort | pool errors, health `DOWN` | reject new payments (503) | atomic rollback; if lost after the bank call, payment stays `PROCESSING` | lease expiry, verify |
 | High concurrency | lock waits, pool pressure | latency, pool metrics | row locks serialise per account; rate limit | `CHECK` backstop | retry deadlock victims |
-| Redis down | cache and limiter errors | client errors, metric | local sliding-window limiter, read from DB | Redis holds no financial truth | automatic on reconnect |
+| Redis down | limiter errors | client errors, metric | local sliding-window limiter | Redis holds no financial truth | automatic on reconnect |
 
 Retries use exponential backoff with jitter. Only these are retried automatically: status checks, voids, outbox publishing, consumer processing, DB deadlock victims, and charges classified `NOT_SENT` or `REJECTED`.

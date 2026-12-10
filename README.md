@@ -20,8 +20,9 @@ Early. Payments run end to end against simulated banks publish events and can be
 | Bank simulator, routing, circuit breaker, failover, recovery | tests pass in CI |
 | Transactional outbox, Kafka, notification service, dead-letter topic | tests pass in CI |
 | Reconciliation with bank settlement reports | tests pass in CI |
-| Redis rate limiting, metrics, structured logs, Apache, Prometheus and Grafana | written, **awaiting CI** |
-| Failure lab, load tests, Sentinel, web dashboard | not started |
+| Redis rate limiting, metrics, structured logs, Apache, Prometheus and Grafana | tests pass in CI |
+| Failure lab (`python scripts/failure_lab.py`) | written, **not yet run** |
+| Load tests, Sentinel, web dashboard | not started |
 
 Benchmarks, failure-lab results and screenshots will appear when they exist. See the [implementation plan](docs/implementation-plan.md).
 

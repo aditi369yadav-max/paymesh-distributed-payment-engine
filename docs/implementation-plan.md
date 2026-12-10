@@ -45,7 +45,7 @@ Folders are created when they get real content.
 
 **Phase 6: reconciliation.** Settlement import, checks, reports, injected-mismatch tests. (done)
 
-**Phase 7: Redis, rate limiting, observability.** Metrics, Grafana dashboards, structured logs, Apache. (written, awaiting CI)
+**Phase 7: Redis, rate limiting, observability.** Metrics, Grafana dashboards, structured logs, Apache. (done)
 
 **Phase 8: failure lab.** Run each scenario and record results.
 
